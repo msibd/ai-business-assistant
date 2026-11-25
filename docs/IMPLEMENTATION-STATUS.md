@@ -2,9 +2,43 @@
 
 ## Current phase: 3 — Healthcare dashboard (reordered before Facebook/inbox, owner decision 2026-11-25)
 
-Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 work is on branch `feature/healthcare-dashboard`
-(not committed yet). Slices: **3.1** backend (done, awaiting review) · **3.2** frontend (clinic setup, sessions,
-booking, today's queue).
+Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 is on branch `feature/healthcare-dashboard`:
+slice 3.1 committed (`9f09dba`); slice 3.2 done, not committed yet, awaiting review.
+
+### Slice 3.2 result (healthcare frontend)
+**Built**
+- **Patient queue** (`/o/[slug]/queue`, all roles; actions for Agent+): day picker (previous/next/today, clinic time
+  zone), doctor filter, one card per session with time, free seats and closed badge; serials in order with name,
+  age, tap-to-call phone, visit type, service, fee, booking code, walk-in label and status; one-tap actions
+  arrived → seen, did not come, change time (reschedule dialog, any future session), cancel (dialog with reason);
+  stop/open booking per session; empty state links to setup.
+- **New serial dialog**: open sessions with free seats only, patient name/phone/age, reason for visit, optional
+  service, walk-in checkbox (today only), live fee, submit disabled while sending (no double booking); toast shows
+  serial and booking code.
+- **Clinic setup** (`/o/[slug]/clinic`, Admin edits, others read): three-step checklist (chamber → doctor → weekly
+  schedule), doctors list with schedule page per doctor (day, chamber, hours, maximum serials, three fees,
+  validity), chambers, services & fee ranges with other names patients use, leave & changed hours (all/one chamber;
+  shows how many booked patients to call). Deactivate/activate instead of delete.
+- Nav: patient queue for everyone, clinic setup for admins; overview links to both. All text bn/en with Bangla
+  digits, Bangla dates and ৳ amounts.
+
+**Verified (real results)**
+- Frontend: typecheck and lint clean, Vitest **16/16** (new: clinic error codes, date arithmetic, clinic-time-zone
+  "today", Bangla digits/money, input parsing), production build OK (new routes listed).
+- Browser end-to-end on the real stack, Bangla UI, new test clinic "E2E Test Clinic": checklist → add chamber →
+  add doctor → weekly Wednesday schedule (3 serials, ৳800/৳500) → today's queue shows the session "৩টি খালি" →
+  serial 1 given (toast with code) → arrived → seen (no further actions) → walk-in serial 2 starts as arrived →
+  cancel with reason (row faded, seat freed) → leave on 2 Dec → queue for 2 Dec shows "বুকিং বন্ধ", 0 free.
+- Fixed during browser testing: queue date field label; setup tab bar scroll arrows.
+
+**Not done / limitations (slice 3.2)**
+- Time shows "PM" in Latin letters inside Bangla text (browser's bn-BD formatting).
+- No automated browser (Playwright) tests; component tests not added.
+- Queue does not refresh by itself (no realtime until SignalR in the inbox phase); staff reload or act.
+- No print/export of the day's list.
+- Your own clinic "Hashi Dental Clinic" was not touched; tests used a new "E2E Test Clinic" in the dev database.
+
+### Slice 3.1 (healthcare backend) — committed `9f09dba`
 
 ### Slice 3.1 result (healthcare backend)
 **Built**
@@ -275,5 +309,6 @@ approval of Phase 1 and DATABASE.md v0.2.
 - VPS + domain (needed for staging deploy).
 
 ### Next
-Slice 3.2 (healthcare frontend: chambers, doctors, schedules, leave, services, sessions, booking, today's queue),
-after owner review of slice 3.1. Then Facebook Page + webhooks + inbox, then the AI reply engine.
+After owner review of slice 3.2: commit, merge `feature/healthcare-dashboard` into `main`, then demo to clinics.
+Next build phase: Facebook Page + webhooks + inbox (needs the owner's Meta developer account), then the AI reply
+engine that books serials with the healthcare tools.
