@@ -5,9 +5,9 @@ in Bangla, Banglish and English, using only business-approved data, and hands of
 
 **First industry (decided):** dental clinics (appointment/serial booking, admin only, no medical advice).
 
-**Status:** Phase 2 complete and committed on `main`. Phase 3 = healthcare dashboard (reordered before
-Facebook/inbox) on branch `feature/healthcare-dashboard`: slice 3.1 backend committed; slice 3.2 frontend (queue,
-booking, clinic setup) done, awaiting review and not committed yet.
+**Status:** Phases 0–3 on `main`. Phase 3 = healthcare dashboard (backend + queue, booking, clinic setup screens),
+merged 2026-11-25. Next: Facebook Page + webhooks + inbox (needs the owner's Meta account), then the AI reply engine.
+Work on a feature branch per phase; commit/merge only when the owner asks.
 See `docs/IMPLEMENTATION-STATUS.md`.
 
 ## Stack (agreed in the brief)

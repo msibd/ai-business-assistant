@@ -2,8 +2,8 @@
 
 ## Current phase: 3 — Healthcare dashboard (reordered before Facebook/inbox, owner decision 2026-11-25)
 
-Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 is on branch `feature/healthcare-dashboard`:
-slice 3.1 committed (`9f09dba`); slice 3.2 done, not committed yet, awaiting review.
+Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 slices 3.1 (`9f09dba`) and 3.2 (`381ff33`) merged into
+`main` (`cec9a1e`, 2026-11-25). Nothing pushed (no remote yet).
 
 ### Slice 3.2 result (healthcare frontend)
 **Built**
@@ -309,6 +309,5 @@ approval of Phase 1 and DATABASE.md v0.2.
 - VPS + domain (needed for staging deploy).
 
 ### Next
-After owner review of slice 3.2: commit, merge `feature/healthcare-dashboard` into `main`, then demo to clinics.
-Next build phase: Facebook Page + webhooks + inbox (needs the owner's Meta developer account), then the AI reply
+Demo the healthcare dashboard to clinics. Next build phase: Facebook Page + webhooks + inbox (needs the owner's Meta developer account), then the AI reply
 engine that books serials with the healthcare tools.
