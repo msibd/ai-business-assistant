@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/.next
+.git
+.github
+docs
+tests
+docker
+.env
+.env.*
+!.env.example

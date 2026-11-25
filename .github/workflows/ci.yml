@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore MSI.AI.BusinessAssistant.slnx
+      - name: Build (warnings are errors)
+        run: dotnet build MSI.AI.BusinessAssistant.slnx --no-restore -c Release
+      - name: Test (unit + integration with Testcontainers PostgreSQL)
+        run: dotnet test --solution MSI.AI.BusinessAssistant.slnx --no-build -c Release
+      - name: Vulnerable packages
+        run: dotnet list MSI.AI.BusinessAssistant.slnx package --vulnerable --include-transitive
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build API image
+        run: docker build -f src/backend/Dockerfile -t msi-assistant-api:ci .
+      - name: Build frontend image
+        run: docker build -t msi-assistant-frontend:ci src/frontend
+      # Push to a registry and deploy over SSH are added when the VPS exists (Phase 1 limitation).

@@ -1,0 +1,232 @@
+# Implementation Status
+
+## Current phase: 2 — Identity & tenancy · complete (2026-11-25), slice 2.3 awaiting owner review
+
+Phase 2 slices: **2.1** backend identity + tenancy core (approved) · **2.2** members, invitations, role changes,
+ownership transfer, TOTP 2FA (approved) · **2.3** frontend (done). Owner said "phase 2" on 2026-11-25; taken as
+approval of Phase 1 and DATABASE.md v0.2.
+
+### Slice 2.3 result (frontend)
+**Built**
+- Design: palette paper #F6F8F6 / ink #18222D / bottle green #0E5A4B / marigold #E3A33A (attention only),
+  Hind Siliguri for Bangla + Latin, one memorable element (large bn/en line on the green auth panel).
+- Screens: sign in, 2FA step (TOTP or recovery code), register, verify email, forgot/reset password, invitation
+  accept (signed-out → sign in/register with `next` → back to accept), onboarding (create clinic), org shell
+  (clinic switcher, role-aware nav, language toggle, sign out, mobile menu), overview, team (members, role change,
+  remove/leave, transfer ownership dialog, invite dialog, pending invitations + revoke), clinic settings
+  (read-only for agents/viewers), account security (2FA setup with locally drawn QR, recovery codes, disable).
+- `lib/api.ts` typed client (cookie + CSRF header, one automatic retry on stale CSRF token, ProblemDetails →
+  `ApiError`); `lib/i18n` bn/en dictionary (no library); open-redirect-safe `next` handling.
+- Dependencies added: shadcn/ui v4 (Base UI, `cn`, lucide, sonner), `qrcode`, `vitest` (dev);
+  `@types/node` aligned to Node 26; `next-themes` removed (no dark mode yet).
+- Backend change found by browser testing: in Development (plain http://localhost) cookies use
+  `SameAsRequest`; elsewhere they stay `Always` Secure. ASP.NET antiforgery refuses Secure-only cookies on http.
+- Next.js: `experimental.instantInsights.validationLevel = "manual-warning"` because the app is browser-rendered
+  by design (dev-only validation noise otherwise).
+- Frontend Docker image takes `NEXT_PUBLIC_API_BASE_URL` as a build arg; CI runs `npm test`.
+
+**Verified (real results)**
+- Frontend: lint clean, typecheck clean, Vitest **11/11**, production build OK (16 routes).
+- Backend after the cookie change: build 0 warnings, `dotnet test` **85/85**.
+- Browser end-to-end on the real stack (API + PostgreSQL + Mailpit + Next dev), Bangla UI:
+  register → Bangla verification email in Mailpit → verify → sign in → onboarding → clinic "হাসি ডেন্টাল কেয়ার"
+  created → settings page labels correctly linked to inputs → team: invite agent → pending invitation with Bangla
+  date → sign out → open invite link signed out → register via link → verify → sign in returns to invite →
+  accept → lands in clinic as Agent with Team hidden → account security: QR shown, 2FA enabled with a real TOTP,
+  10 recovery codes shown → mobile (375 px) layout and menu checked.
+- Found and fixed during browser testing: antiforgery 500 on http dev; dev instant-validation errors; overview
+  text told agents they could invite (now admin-only).
+
+**Not done / limitations (slice 2.3)**
+- No automated browser (Playwright) tests yet; the end-to-end run above was manual via the in-app browser.
+- No component tests (only pure logic is unit-tested).
+- API types are hand-written (OpenAPI client generation not set up).
+- Route protection is client-side (UX only; the API enforces access). No `proxy.ts` redirects yet.
+- Verify-email page's "back to sign in" does not carry the invitation `next`; the invite email link still works.
+- Dark mode, server-rendered pages and SEO are out of scope.
+- Dev database now has test users owner.e2e@example.test and agent.e2e@example.test (2FA on) and a test clinic.
+- Nothing committed to git.
+
+### Slice 2.2 result
+**Built**
+- Domain: `Invitation` (7-day lifetime, token hash only, pending/accept/revoke rules, owners never invited);
+  `OrganizationMember.ChangeRole` and `TransferOwnership` (Owner role only moves by transfer; old owner → Admin).
+- Members: list (Admin+), change role (Owner only; cannot assign or change Owner), remove (Owner removes anyone
+  but the owner; Admin removes Agents/Viewers; anyone can leave; owner must transfer first), transfer ownership.
+- Invitations: create (Admin invites Agent/Viewer, only Owner invites Admin; conflicts for existing member or
+  pending invite; expired leftovers revoked), list pending, revoke, accept (`POST /api/v1/invitations/accept`,
+  token hash lookup across tenants, **signed-in email must equal invited email**, single use). Bilingual email.
+- TOTP 2FA: setup (shared key + otpauth URI), enable with a code (returns 10 recovery codes), disable with a code,
+  login returns `{ requiresTwoFactor }` and `POST /auth/login/2fa` completes with TOTP or recovery code
+  (pending step uses a 5-minute HttpOnly Secure SameSite=Strict cookie). `/me` shows `twoFactorEnabled`.
+- `ProtectedUserStore`: authenticator key and recovery codes are encrypted (Data Protection) in `user_tokens`.
+- Migration `AddInvitations` (unique token hash, one open invitation per email per org, 32-byte hash CHECK).
+- Architecture rule: `AcceptInvitationHandler` added to the `IgnoreQueryFilters` allowlist (lookup by secret hash).
+
+**Verified (real results)**
+- `dotnet build`: 0 warnings, 0 errors. `dotnet test`: **85/85 passed** (35 unit, 50 integration).
+- New integration tests: invite → accept joins with role; token bound to email (other account 403) and single use;
+  revoked invitation unusable; duplicate pending / existing member 409; Admin cannot invite Admin; Agent cannot
+  manage members/invitations; only Owner changes roles, Owner role fixed, new role effective immediately;
+  removal rules incl. leave and immediate loss of access; ownership transfer swaps roles; member ids of another
+  tenant → 404 on change/remove/transfer; 2FA enable → login needs code (password alone gives no session);
+  recovery code single use; 2FA step without password step rejected; enable/disable need a valid code;
+  **token values in the database start with `dp1:` and do not contain the key or codes**.
+- `AddInvitations` applied incrementally to the existing dev database (existing user kept).
+- Fixed during testing: recovery codes keep their hyphen; `UserSummary` changed to init properties so EF Core
+  translates member joins; test databases are now migrated before the app starts (no startup DB errors).
+
+**Not done / limitations (slice 2.2)**
+- Frontend for all of this → slice 2.3.
+- 2FA is optional for everyone; mandatory 2FA for platform admins is enforced when the admin panel exists (Phase 5).
+- Token encryption only protects against a database leak once the Data Protection key ring is itself encrypted
+  (`ProtectKeysWith…` certificate/KMS) — today both live in the same database.
+- Invitation emails are sent inside the request (same as other emails until the Phase 3 job queue).
+- Disabled members (`status = disabled`) have no endpoint yet; removal is the only way to revoke access.
+- Nothing committed to git.
+
+### Slice 2.1 result
+**Built**
+- Domain: `Organization` (slug rules, profile update), `OrganizationMember` (role hierarchy Viewer < Agent <
+  Admin < Owner), `AuditLog` (append-only, no FKs), `Entity` base (UUIDv7), `ITenantOwned`.
+- Application: `Result`/`Error` pattern; `IAppDbContext`, `ITenantContext`, `ICurrentUser`, `IIdentityService`,
+  `IEmailSender`, `IAppLinks`; `AuditTrail`; handlers for register, verify email, resend verification, login,
+  logout, forgot/reset password, `/me`, create/get/update organization; `TenantAccess` (membership + role
+  check → 404 for non-members, 403 for low role); FluentValidation validators; bilingual (bn/en) emails.
+- Infrastructure: ASP.NET Core Identity (`IdentityUserContext`, no role tables), password policy (min 10, no
+  composition rules), lockout 5 tries / 15 min, Identity tokens 3 h, security stamp re-check every 5 min;
+  EF Core named tenant filter on every `ITenantOwned`; `TenantWriteGuardInterceptor`; Data Protection keys
+  persisted in PostgreSQL; SMTP email sender; first migration `InitialIdentityAndTenancy`
+  (users + Identity tables, data_protection_keys, organizations, organization_members, audit_logs,
+  extensions vector + pg_trgm; unique normalized email added after SQL review).
+- Api: endpoints `/api/v1/auth/*`, `/api/v1/me`, `/api/v1/orgs`, `/api/v1/orgs/{orgId}`; Identity cookie
+  (`msi.auth`: HttpOnly, Secure, SameSite=Lax, 12 h sliding, configurable domain); 401/403 instead of redirects;
+  CSRF protection on every state-changing request (antiforgery header `X-XSRF-TOKEN`); CORS allowlist with
+  credentials; per-IP rate limit on auth endpoints (10/min default); ProblemDetails with stable `code`.
+
+**Verified (real results)**
+- `dotnet build`: 0 warnings, 0 errors. `dotnet test`: **64/64 passed** (29 unit, 35 integration).
+- Integration tests cover: full register → verify → login → /me → logout; cookie flags; duplicate registration
+  indistinguishable and no second user; "email not confirmed" only after a correct password; unknown email =
+  wrong password answer; lockout after 5 failures; password reset works and token is single-use; forgot-password
+  for unknown email sends nothing; missing CSRF token rejected; field validation errors; rate limit 429;
+  audit records; organization creation (owner membership, slug, Bangla name → generated slug, slug conflict 409);
+  **cross-tenant read/update → 404 (same as non-existent)**; role matrix Viewer/Agent/Admin on read/update;
+  unauthenticated 401; tenant write guard throws on another tenant's row; query filter shows only current tenant.
+- Dev smoke test: migration applied to the dev database; real API over HTTPS registered a user; the Bangla
+  verification email arrived in Mailpit over SMTP; user and audit row written.
+
+**Not done / limitations (slice 2.1)**
+- Member list/invite/remove/role change, ownership transfer, invitations table, TOTP 2FA → done in slice 2.2.
+- Frontend screens → slice 2.3.
+- Emails are sent inside the request (no background queue until Phase 3); a slow SMTP server slows the request.
+  Response timing may differ slightly between existing and new emails on register/forgot-password.
+- Data Protection keys are stored unencrypted in the database (needs a certificate/KMS key via `ProtectKeysWith…`
+  before production). Identity authenticator tokens are not yet encrypted (relevant when 2FA lands in 2.2).
+- Two simultaneous organization creations with the same explicit slug: the second gets a 500 from the unique
+  index instead of a clean 409 (rare; to handle when it matters).
+- Production SMTP provider not chosen; `compose.prod.yaml` now requires SMTP_*, COOKIE_DOMAIN env vars.
+- Dev database contains one smoke-test user (smoke@example.test).
+- Nothing committed to git.
+
+### Phase 1 result
+**Built**
+- Solution `MSI.AI.BusinessAssistant.slnx` (net10.0, SDK 10.0.404 pinned, central package versions,
+  warnings as errors, latest-recommended analyzers): Domain, Application, Infrastructure, Api.
+- Api: ProblemDetails for all errors (with `traceId`), global exception handler (no internals leak, client
+  aborts handled quietly), JSON console logging in production, `/health/live` and `/health/ready` (DB check),
+  forwarded headers trusted only from configured proxy networks, OpenAPI in Development.
+- Infrastructure: `AppDbContext` (no entities yet; `vector` + `pg_trgm` extensions declared), options validated
+  on start (missing connection string = startup failure), snake_case naming.
+- Frontend: Next.js 16.4.6 + React 19.3 + Tailwind 4.3 + TypeScript, `output: "standalone"`, placeholder page.
+- Docker: API image (non-root, aspnet:10.0), frontend image (non-root, node:26-alpine standalone),
+  `docker/compose.yaml` (dev PostgreSQL 18 + pgvector on 127.0.0.1:55432, Mailpit),
+  `docker/compose.prod.yaml` (Nginx, API, frontend, PostgreSQL on an internal network; only Nginx publishes ports),
+  Nginx template (TLS via certbot certs, HSTS, auth rate limit, SignalR WebSocket upgrade, readiness not public).
+- CI: `.github/workflows/ci.yml` (backend build + tests, vulnerable package check, frontend lint/typecheck/build/audit,
+  Docker image builds).
+
+**Verified (real results on the dev machine)**
+- `dotnet build`: 0 warnings, 0 errors.
+- `dotnet test`: 18/18 passed (6 unit, 12 integration).
+- DATABASE.md §11 proofs passed on PostgreSQL 18 + pgvector 0.8.7 + EF Core 10.0.15 + Npgsql 10.0.4 +
+  Pgvector.EF 0.3.0: composite tenant FKs (required and optional) reject cross-tenant references; EF Core 10
+  named tenant query filter + `IgnoreQueryFilters(["Tenant"])`; `xmin` concurrency; HNSW cosine search with
+  `hnsw.iterative_scan`; trigram GIN index; 20 concurrent bookings on 5 seats → serials 1–5 exactly, CHECK
+  constraint blocks overbooking.
+- Frontend: lint, typecheck, build pass. Both Docker images build. Compose files validate. `nginx -t` passes
+  (with throwaway self-signed certs). Smoke test: API against dev DB → live 200, ready 200, unknown route →
+  `application/problem+json` 404; frontend container serves `/` with 200.
+
+**Not done / limitations**
+- No production migrations (waiting for DATABASE.md v0.2 approval; D9 embedding dimension still open).
+- No deployment: there is no VPS yet, so CI has no registry push or SSH deploy job, and the "deploys to staging"
+  exit criterion of ROADMAP Phase 1 is not met. TLS issuance with certbot is not scripted yet.
+- CI workflow written but never run (no GitHub remote yet).
+- Meta developer account / Business Verification not started (owner task, long lead time).
+- API container runs `read_only`; Data Protection keys are not persisted yet (planned for Phase 2 with Identity).
+- Frontend: no shadcn/ui, i18n (bn/en) or Bangla font yet — added with the first real screens in Phase 2.
+- `eslint@9` from create-next-app prints a deprecation notice; kept because `eslint-config-next 16.4.6` ships with it.
+- Nothing committed to git yet.
+
+### Done
+- 2026-11-24: Planning documents drafted: PRD (with competitor comparison and feature matrix),
+  ARCHITECTURE (module structure, frontend routes, testing, deployment), DATABASE (ERD), API-DESIGN,
+  SECURITY, ROADMAP. Project folder and git repository created. No application code yet.
+
+- 2026-11-24: Owner decided: solution name `MSI.AI.BusinessAssistant`; .NET 10 LTS (`net10.0`), EF Core 10,
+  no .NET 11 without approval; hosting on Linux VPS + Docker + Nginx. Package versions verified and pinned
+  (ARCHITECTURE §12). CLAUDE.md and ARCHITECTURE updated.
+
+- 2026-11-24: DATABASE.md v0.2 — full design (entities, keys, constraints, indexes, tenant isolation,
+  EF Core configuration design, migration plan, ERD). PostgreSQL 18 + pgvector 0.8.7 pinned. Renamed vs v0.1:
+  `ai_agent_configs` → `ai_agents`, `knowledge_items` → `knowledge_documents`, `usage_counters` →
+  `billable_ai_conversations`. Orders and workflow automation designed but excluded from initial migrations.
+
+### Decided
+| ID | Decision | Outcome |
+|---|---|---|
+| D1 | First industry (2026-11-24) | **Healthcare pack first (dental clinics + doctor chambers)**, then E-commerce → Hotel + bKash → Salon. PRD (M16), DATABASE, API-DESIGN, ARCHITECTURE §8, ROADMAP updated. Validate with 5–10 clinic interviews before Phase 4 |
+| D7 (part) | Solution/code name | `MSI.AI.BusinessAssistant` (public brand name + domain still open) |
+| D10 | Hosting | Linux VPS + Docker Compose + Nginx (TLS, reverse proxy); PostgreSQL self-hosted in Docker with off-site backups |
+| — | Framework version | .NET 10 LTS, EF Core 10, stable 10.x packages only |
+
+### Open decisions (need owner approval)
+| ID | Decision | Recommendation |
+|---|---|---|
+| D2 | Google login in MVP | No |
+| D3 | Payment collection | Manual activation first; gateway in Phase 7 |
+| D4 | Billable unit | AI conversation per customer per month; track tokens internally |
+| D5 | Super admin impersonation | No; read-only views |
+| D6 | Pricing / trial | Owner proposal recorded (PRD §9): Free trial, Starter ৳799, Growth ৳1,499, Business ৳2,999, Enterprise custom. Not market-validated; plan limits still undefined; confirm after interviews + pilot cost data |
+| D7 | Public brand name + domain | Owner to choose |
+| D8 | Frontend ↔ API auth | Identity cookie on same-site subdomains + antiforgery |
+| D9 | AI provider + embedding model | Choose via Bangla/Banglish evaluation set |
+| D10-region | VPS provider + region | Singapore or Mumbai; compare latency from BD and price |
+| D11 | Background jobs | PostgreSQL job table + hosted workers |
+| D12 | Retention defaults | As in DATABASE.md |
+| D13 | Internal notes in MVP | Yes (cheap) — owner to confirm |
+| D14 | Legal entity, privacy policy, terms, BD data law check | Required before Meta App Review |
+| D15 | Validation library | FluentValidation |
+| D16 | PostgreSQL RLS | Later (Phase 6+) |
+| D17 | Frontend i18n library | Decided in 2.3: no library (typed bn/en dictionary) |
+| D18 | Token encryption method | AES-256-GCM with versioned key |
+| D20 | AI books serial instantly vs clinic confirms | Configurable per clinic, default instant |
+| D21 | SMS provider for reminders | Later; choose a BD SMS gateway when reminders are built |
+| D22 | Cancelled serial handling | Seat freed, serial numbers keep increasing (not reused) |
+| D23 | Customer-defined workflow automation | Not in MVP; decide when a concrete use case exists (sketch in DATABASE §9.2) |
+| D24 | Custom roles / permissions table | Not in MVP; fixed roles with permission map in code |
+| DB-v0.2 | Approve DATABASE.md v0.2 before any migration is generated | Pending owner review |
+| D19 | Staging environment | Same VPS, separate compose project + DB at first; separate VPS once paying customers exist |
+
+### Known technical risks from version check
+- Pgvector.EntityFrameworkCore 0.3.0 targets net8.0 / EF 9 baseline; prove with an EF Core 10 integration
+  test in Phase 1, fallback to raw SQL for vector queries.
+
+### Blockers
+- Meta developer account / Business Manager (needed before Phase 3; start now because verification is slow).
+- VPS + domain (needed for staging deploy).
+
+### Next
+Decide the next step after owner review of slice 2.3: Phase 3 (Facebook Page + webhooks + inbox) as planned,
+or the healthcare dashboard first (proposed reorder, still open). Committing the work to git is also pending.

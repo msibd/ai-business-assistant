@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/backend/MSI.AI.BusinessAssistant.Api/MSI.AI.BusinessAssistant.Api.csproj" />
+    <Project Path="src/backend/MSI.AI.BusinessAssistant.Application/MSI.AI.BusinessAssistant.Application.csproj" />
+    <Project Path="src/backend/MSI.AI.BusinessAssistant.Domain/MSI.AI.BusinessAssistant.Domain.csproj" />
+    <Project Path="src/backend/MSI.AI.BusinessAssistant.Infrastructure/MSI.AI.BusinessAssistant.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/backend/MSI.AI.BusinessAssistant.IntegrationTests/MSI.AI.BusinessAssistant.IntegrationTests.csproj" />
+    <Project Path="tests/backend/MSI.AI.BusinessAssistant.UnitTests/MSI.AI.BusinessAssistant.UnitTests.csproj" />
+  </Folder>
+</Solution>

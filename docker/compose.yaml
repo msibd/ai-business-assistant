@@ -1,0 +1,31 @@
+# Local development dependencies. Run the API with `dotnet run` and the frontend with `npm run dev`.
+#   docker compose -f docker/compose.yaml up -d
+# These credentials are for local development only. Never reuse them anywhere else.
+name: msi-assistant-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    environment:
+      POSTGRES_DB: msi_assistant
+      POSTGRES_USER: msi_dev
+      POSTGRES_PASSWORD: msi_dev_password
+    ports:
+      - "127.0.0.1:55432:5432"   # localhost only; 55432 avoids clashing with a locally installed PostgreSQL
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U msi_dev -d msi_assistant"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    # Catches outgoing email in development (UI: http://localhost:8025). Used from Phase 2 (auth emails).
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  postgres-data:

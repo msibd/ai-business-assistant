@@ -1,0 +1,21 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+
+[*.{json,yml,yaml,ts,tsx,js,mjs,css}]
+indent_size = 2
+
+[*.cs]
+# CA1716: names like Error/Set only clash with VB keywords; this codebase has no VB consumers.
+dotnet_diagnostic.CA1716.severity = none
+# CA1000: static factories on Result<T> (Success/Failure) are the intended API of the result pattern.
+dotnet_diagnostic.CA1000.severity = none
+
+# EF Core migrations are generated code: reviewed as SQL, not held to hand-written style rules.
+[**/Persistence/Migrations/*.cs]
+generated_code = true

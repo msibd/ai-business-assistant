@@ -1,0 +1,7 @@
+[*.cs]
+# Test names use underscores for readability (Method_condition_expected).
+dotnet_diagnostic.CA1707.severity = none
+# Test classes are discovered by the test framework, not instantiated by our code.
+dotnet_diagnostic.CA1515.severity = none
+# The test TOTP generator must use HMAC-SHA1: that is what RFC 6238 authenticator apps compute.
+dotnet_diagnostic.CA5350.severity = none

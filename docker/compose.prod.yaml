@@ -1,0 +1,78 @@
+# Production stack for one Linux VPS (docs/ARCHITECTURE.md §11).
+#   cp .env.example .env   # on the server, fill real values, chmod 600 .env
+#   docker compose -f docker/compose.prod.yaml --env-file .env up -d
+# Only Nginx publishes ports. PostgreSQL, API and frontend are reachable only on the internal network.
+name: msi-assistant
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?required}
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: ${API_IMAGE:?required}           # built and pushed by CI
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ConnectionString: Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ReverseProxy__KnownNetworks__0: 172.30.0.0/24
+      App__FrontendBaseUrl: https://${APP_DOMAIN}
+      Cors__AllowedOrigins__0: https://${APP_DOMAIN}
+      Auth__CookieDomain: ${COOKIE_DOMAIN:?required}     # e.g. .example.com (shared by app. and api.)
+      Smtp__Host: ${SMTP_HOST:?required}
+      Smtp__Port: ${SMTP_PORT:-587}
+      Smtp__EnableSsl: "true"
+      Smtp__Username: ${SMTP_USERNAME:-}
+      Smtp__Password: ${SMTP_PASSWORD:-}
+      Smtp__FromAddress: ${SMTP_FROM:?required}
+    networks: [internal]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  frontend:
+    image: ${FRONTEND_IMAGE:?required}
+    restart: unless-stopped
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  nginx:
+    image: nginx:1.30-alpine
+    restart: unless-stopped
+    depends_on: [api, frontend]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?required}   # e.g. app.example.com
+      API_DOMAIN: ${API_DOMAIN:?required}   # e.g. api.example.com
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro        # certificates issued by certbot on the host
+      - /var/www/certbot:/var/www/certbot:ro        # ACME http-01 challenge files
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24   # must match ReverseProxy__KnownNetworks__0
+
+volumes:
+  postgres-data:
