@@ -128,6 +128,168 @@ export type Member = {
 
 export type Invitation = { id: string; email: string; role: Role; expiresAt: string; createdAt: string };
 
+// ----- Healthcare pack -----
+
+export type Location = { id: string; name: string; address: string | null; mapUrl: string | null; phone: string | null; isActive: boolean };
+export type LocationInput = { name: string; address?: string | null; mapUrl?: string | null; phone?: string | null };
+
+export type Doctor = { id: string; name: string; title: string | null; qualifications: string | null; specialty: string | null; isActive: boolean };
+export type DoctorInput = { name: string; title?: string | null; qualifications?: string | null; specialty?: string | null };
+
+export type Service = {
+  id: string;
+  name: string;
+  aliases: string[];
+  feeFrom: number | null;
+  feeTo: number | null;
+  typicalVisits: number | null;
+  isActive: boolean;
+};
+export type ServiceInput = { name: string; aliases?: string[]; feeFrom?: number | null; feeTo?: number | null; typicalVisits?: number | null };
+
+export type Schedule = {
+  id: string;
+  doctorId: string;
+  locationId: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  serialCapacity: number;
+  feeNew: number | null;
+  feeFollowUp: number | null;
+  feeReport: number | null;
+  validFrom: string;
+  validTo: string | null;
+};
+export type ScheduleInput = Omit<Schedule, "id" | "doctorId">;
+export type ScheduleChange = { schedule: Schedule | null; bookedSessionsKept: number };
+
+export type OverrideKind = "closed" | "changed";
+export type ScheduleOverride = {
+  id: string;
+  doctorId: string;
+  locationId: string | null;
+  date: string;
+  kind: OverrideKind;
+  startTime: string | null;
+  endTime: string | null;
+  serialCapacity: number | null;
+  note: string | null;
+};
+export type OverrideInput = Omit<ScheduleOverride, "id">;
+export type OverrideChange = { override: ScheduleOverride | null; affectedBookings: number };
+
+export type Session = {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  locationId: string;
+  locationName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  booked: number;
+  free: number;
+  status: "open" | "closed" | "cancelled";
+  feeNew: number | null;
+  feeFollowUp: number | null;
+  feeReport: number | null;
+};
+
+export type VisitType = "new" | "follow_up" | "report";
+export type AppointmentStatus = "booked" | "arrived" | "seen" | "no_show" | "cancelled";
+
+export type Appointment = {
+  id: string;
+  sessionId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  doctorId: string;
+  doctorName: string;
+  locationId: string;
+  locationName: string;
+  serialNo: number;
+  bookingCode: string;
+  patientName: string;
+  patientPhone: string;
+  patientAge: number | null;
+  visitType: VisitType;
+  serviceId: string | null;
+  serviceName: string | null;
+  fee: number | null;
+  status: AppointmentStatus;
+  source: "ai" | "agent" | "walk_in";
+  createdAt: string;
+};
+
+export type BookingInput = {
+  sessionId: string;
+  patientName: string;
+  patientPhone: string;
+  patientAge?: number | null;
+  visitType: VisitType;
+  serviceId?: string | null;
+  walkIn: boolean;
+};
+
+const clinic = (orgId: string) => `/api/v1/orgs/${orgId}/clinic`;
+const appointments = (orgId: string) => `/api/v1/orgs/${orgId}/appointments`;
+
+export const clinicApi = {
+  locations: (orgId: string) => request<Location[]>("GET", `${clinic(orgId)}/locations`),
+  createLocation: (orgId: string, input: LocationInput) => request<Location>("POST", `${clinic(orgId)}/locations`, input),
+  updateLocation: (orgId: string, id: string, input: LocationInput) => request<Location>("PUT", `${clinic(orgId)}/locations/${id}`, input),
+  setLocationActive: (orgId: string, id: string, active: boolean) =>
+    request<void>("POST", `${clinic(orgId)}/locations/${id}/${active ? "activate" : "deactivate"}`),
+
+  doctors: (orgId: string) => request<Doctor[]>("GET", `${clinic(orgId)}/doctors`),
+  createDoctor: (orgId: string, input: DoctorInput) => request<Doctor>("POST", `${clinic(orgId)}/doctors`, input),
+  updateDoctor: (orgId: string, id: string, input: DoctorInput) => request<Doctor>("PUT", `${clinic(orgId)}/doctors/${id}`, input),
+  setDoctorActive: (orgId: string, id: string, active: boolean) =>
+    request<void>("POST", `${clinic(orgId)}/doctors/${id}/${active ? "activate" : "deactivate"}`),
+
+  services: (orgId: string) => request<Service[]>("GET", `${clinic(orgId)}/services`),
+  createService: (orgId: string, input: ServiceInput) => request<Service>("POST", `${clinic(orgId)}/services`, input),
+  updateService: (orgId: string, id: string, input: ServiceInput) => request<Service>("PUT", `${clinic(orgId)}/services/${id}`, input),
+  setServiceActive: (orgId: string, id: string, active: boolean) =>
+    request<void>("POST", `${clinic(orgId)}/services/${id}/${active ? "activate" : "deactivate"}`),
+
+  schedules: (orgId: string, doctorId: string) => request<Schedule[]>("GET", `${clinic(orgId)}/doctors/${doctorId}/schedules`),
+  createSchedule: (orgId: string, doctorId: string, input: ScheduleInput) =>
+    request<ScheduleChange>("POST", `${clinic(orgId)}/doctors/${doctorId}/schedules`, input),
+  updateSchedule: (orgId: string, doctorId: string, id: string, input: ScheduleInput) =>
+    request<ScheduleChange>("PUT", `${clinic(orgId)}/doctors/${doctorId}/schedules/${id}`, input),
+  deleteSchedule: (orgId: string, doctorId: string, id: string) =>
+    request<ScheduleChange>("DELETE", `${clinic(orgId)}/doctors/${doctorId}/schedules/${id}`),
+
+  overrides: (orgId: string) => request<ScheduleOverride[]>("GET", `${clinic(orgId)}/overrides`),
+  createOverride: (orgId: string, input: OverrideInput) => request<OverrideChange>("POST", `${clinic(orgId)}/overrides`, input),
+  deleteOverride: (orgId: string, id: string) => request<OverrideChange>("DELETE", `${clinic(orgId)}/overrides/${id}`),
+
+  sessions: (orgId: string, from: string, to?: string, doctorId?: string) => {
+    const q = new URLSearchParams({ from, to: to ?? from });
+    if (doctorId) q.set("doctorId", doctorId);
+    return request<Session[]>("GET", `${clinic(orgId)}/sessions?${q}`);
+  },
+  setSessionOpen: (orgId: string, id: string, open: boolean) =>
+    request<void>("POST", `${clinic(orgId)}/sessions/${id}/${open ? "reopen" : "close"}`),
+
+  appointments: (orgId: string, date: string, doctorId?: string) => {
+    const q = new URLSearchParams({ date });
+    if (doctorId) q.set("doctorId", doctorId);
+    return request<Appointment[]>("GET", `${appointments(orgId)}?${q}`);
+  },
+  book: (orgId: string, input: BookingInput) => request<Appointment>("POST", appointments(orgId), input),
+  setStatus: (orgId: string, id: string, action: "arrived" | "seen" | "no-show") =>
+    request<Appointment>("POST", `${appointments(orgId)}/${id}/${action}`),
+  cancel: (orgId: string, id: string, reason: string | null) =>
+    request<Appointment>("POST", `${appointments(orgId)}/${id}/cancel`, { reason }),
+  reschedule: (orgId: string, id: string, sessionId: string) =>
+    request<Appointment>("POST", `${appointments(orgId)}/${id}/reschedule`, { sessionId }),
+};
+
 // ---------- Endpoints ----------
 
 export const api = {

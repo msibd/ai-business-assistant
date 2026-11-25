@@ -28,7 +28,9 @@ function Splash() {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="bn" className={`${hindSiliguri.variable} h-full antialiased`}>
-      <body className="min-h-full">
+      {/* Browser extensions (e.g. Grammarly) add attributes to <body> before React hydrates.
+          This only ignores attribute differences on <body> itself, not in its children. */}
+      <body className="min-h-full" suppressHydrationWarning>
         <Suspense fallback={<Splash />}>
           <Providers>{children}</Providers>
         </Suspense>

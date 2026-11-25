@@ -392,6 +392,13 @@ For small tenants the planner may prefer the `organization_id` B-tree + exact di
 Tested in Phase 4 with realistic multi-tenant data. Partitioning by tenant is not needed at MVP scale.
 
 ### 5.7 Healthcare pack (migration 2)
+
+> **As implemented (migration `HealthcarePack`, 2026-11-25):** `schedule_exceptions` is named
+> **`schedule_overrides`** (column `override_date`; "Exception" clashed with .NET naming). `appointments` has no
+> `customer_id` / `customer_identity_id` / `conversation_id` yet — added with the Facebook/inbox phase, when those
+> tables exist. `appointment_sessions.schedule_id` uses a single-column FK (ON DELETE SET NULL would also null
+> `organization_id` in a composite FK); all other healthcare references are composite tenant FKs.
+> `appointments` additionally has `created_by_member_id` (composite FK to organization_members) and `xmin`.
 **`clinic_locations`** (T): id, organization_id, name, address (≤ 500), map_url, phone, is_active, xmin.
 Unique `(organization_id, name)`.
 

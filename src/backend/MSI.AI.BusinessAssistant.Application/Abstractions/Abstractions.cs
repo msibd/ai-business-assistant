@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Domain.Auditing;
+using MSI.AI.BusinessAssistant.Domain.Healthcare;
 using MSI.AI.BusinessAssistant.Domain.Organizations;
 
 namespace MSI.AI.BusinessAssistant.Application.Abstractions;
@@ -13,10 +14,36 @@ public interface IAppDbContext
     DbSet<Invitation> Invitations { get; }
     DbSet<AuditLog> AuditLogs { get; }
 
+    DbSet<ClinicLocation> ClinicLocations { get; }
+    DbSet<Doctor> Doctors { get; }
+    DbSet<ClinicService> ClinicServices { get; }
+    DbSet<DoctorSchedule> DoctorSchedules { get; }
+    DbSet<ScheduleOverride> ScheduleOverrides { get; }
+    DbSet<AppointmentSession> AppointmentSessions { get; }
+    DbSet<Appointment> Appointments { get; }
+
     /// <summary>Read-only projection of user accounts (the Identity user lives in Infrastructure).</summary>
     IQueryable<UserSummary> Users { get; }
 
+    /// <summary>Transactions for multi-step writes (e.g. reserve a serial + insert the appointment).</summary>
+    Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade Database { get; }
+
+    Microsoft.EntityFrameworkCore.ChangeTracking.ChangeTracker ChangeTracker { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Atomic serial-number operations on appointment_sessions (one SQL statement each, inside the caller's
+/// transaction). Implemented with raw SQL in Infrastructure; see DATABASE.md §5.7.
+/// </summary>
+public interface ISerialAllocator
+{
+    /// <summary>Reserves the next serial if the session is open and has a free seat; null otherwise.</summary>
+    Task<int?> TryReserveAsync(Guid sessionId, CancellationToken cancellationToken);
+
+    /// <summary>Frees one seat (serial numbers are never reused).</summary>
+    Task ReleaseAsync(Guid sessionId, CancellationToken cancellationToken);
 }
 
 /// <summary>Uses init properties (not a positional record) so EF Core can translate joins/filters on it.</summary>

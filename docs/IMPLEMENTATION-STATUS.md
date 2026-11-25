@@ -1,6 +1,87 @@
 # Implementation Status
 
-## Current phase: 2 — Identity & tenancy · complete (2026-11-25), slice 2.3 awaiting owner review
+## Current phase: 3 — Healthcare dashboard (reordered before Facebook/inbox, owner decision 2026-11-25)
+
+Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 is on branch `feature/healthcare-dashboard`:
+slice 3.1 committed (`9f09dba`); slice 3.2 done, not committed yet, awaiting review.
+
+### Slice 3.2 result (healthcare frontend)
+**Built**
+- **Patient queue** (`/o/[slug]/queue`, all roles; actions for Agent+): day picker (previous/next/today, clinic time
+  zone), doctor filter, one card per session with time, free seats and closed badge; serials in order with name,
+  age, tap-to-call phone, visit type, service, fee, booking code, walk-in label and status; one-tap actions
+  arrived → seen, did not come, change time (reschedule dialog, any future session), cancel (dialog with reason);
+  stop/open booking per session; empty state links to setup.
+- **New serial dialog**: open sessions with free seats only, patient name/phone/age, reason for visit, optional
+  service, walk-in checkbox (today only), live fee, submit disabled while sending (no double booking); toast shows
+  serial and booking code.
+- **Clinic setup** (`/o/[slug]/clinic`, Admin edits, others read): three-step checklist (chamber → doctor → weekly
+  schedule), doctors list with schedule page per doctor (day, chamber, hours, maximum serials, three fees,
+  validity), chambers, services & fee ranges with other names patients use, leave & changed hours (all/one chamber;
+  shows how many booked patients to call). Deactivate/activate instead of delete.
+- Nav: patient queue for everyone, clinic setup for admins; overview links to both. All text bn/en with Bangla
+  digits, Bangla dates and ৳ amounts.
+
+**Verified (real results)**
+- Frontend: typecheck and lint clean, Vitest **16/16** (new: clinic error codes, date arithmetic, clinic-time-zone
+  "today", Bangla digits/money, input parsing), production build OK (new routes listed).
+- Browser end-to-end on the real stack, Bangla UI, new test clinic "E2E Test Clinic": checklist → add chamber →
+  add doctor → weekly Wednesday schedule (3 serials, ৳800/৳500) → today's queue shows the session "৩টি খালি" →
+  serial 1 given (toast with code) → arrived → seen (no further actions) → walk-in serial 2 starts as arrived →
+  cancel with reason (row faded, seat freed) → leave on 2 Dec → queue for 2 Dec shows "বুকিং বন্ধ", 0 free.
+- Fixed during browser testing: queue date field label; setup tab bar scroll arrows.
+
+**Not done / limitations (slice 3.2)**
+- Time shows "PM" in Latin letters inside Bangla text (browser's bn-BD formatting).
+- No automated browser (Playwright) tests; component tests not added.
+- Queue does not refresh by itself (no realtime until SignalR in the inbox phase); staff reload or act.
+- No print/export of the day's list.
+- Your own clinic "Hashi Dental Clinic" was not touched; tests used a new "E2E Test Clinic" in the dev database.
+
+### Slice 3.1 (healthcare backend) — committed `9f09dba`
+
+### Slice 3.1 result (healthcare backend)
+**Built**
+- Domain: `ClinicLocation`, `Doctor`, `ClinicService` (deactivate instead of delete), `DoctorSchedule` (weekly
+  template, overlap rule, validity range), `ScheduleOverride` (leave or changed hours for one date),
+  `AppointmentSession` (one dated session with capacity, booked count, serial counter, fee snapshot),
+  `Appointment` (patient may differ from booker; status flow booked → arrived → seen, no-show, cancel,
+  reschedule keeps booking code; walk-ins start as arrived; no clinical data).
+- Application: setup handlers (Admin), `SessionPlanner` (creates sessions on demand from schedules + overrides,
+  race-safe via unique index), schedule changes remove only empty future sessions (booked ones are kept and
+  counted), overrides close sessions or replace hours (affected bookings counted for staff to call),
+  appointment handlers with **atomic serial reservation in one transaction** (`ISerialAllocator`), clinic-local
+  "today" from the organization time zone, Bangladeshi mobile normalization (`01…` → `+8801…`), 6-character
+  unambiguous booking codes, audit records for every change.
+- Infrastructure: EF configurations with composite tenant FKs and CHECK constraints, `SerialAllocator`
+  (parameterized raw SQL `UPDATE … RETURNING`), migration `HealthcarePack` (reviewed SQL).
+- API: `/api/v1/orgs/{orgId}/clinic/{locations|doctors|services|doctors/{id}/schedules|overrides|sessions}` and
+  `/api/v1/orgs/{orgId}/appointments` (see API-DESIGN.md "As implemented").
+
+**Verified (real results)**
+- `dotnet build`: 0 warnings, 0 errors. `dotnet test`: **117/117** (57 unit, 60 integration).
+- New integration tests: setup → session generated with template time/capacity → booking (serial 1, follow-up fee,
+  phone normalized, booking code) → free seats drop → arrived → seen → cancel after seen rejected → day queue;
+  **10 concurrent bookings on 3 seats → exactly 3 created with serials 1–3, 7 × `session_full`**; cancel frees the
+  seat but the next serial is 2 (not reused); reschedule moves to the other session and frees the old seat;
+  closed-day override blocks booking and deleting it reopens; changed-hours override replaces time/capacity;
+  overlapping schedule 409; invalid phone 400, walk-in only today, past sessions rejected; role matrix
+  (viewer reads, agent books but cannot add doctors); another clinic gets 404 for sessions/appointments/cancel and
+  cannot use a foreign chamber in its schedule.
+- New unit tests: schedule validity/overlap/invalid input, session from template and overrides, fee by visit type,
+  walk-in status, status transitions, reschedule, phone normalization (7 cases), booking code format.
+- Migration applied incrementally to the dev database (existing users kept).
+
+**Not done / limitations (slice 3.1)**
+- Frontend for all of this → slice 3.2.
+- No SMS/Messenger confirmation to patients yet (Messenger comes with the Facebook phase; SMS is D21).
+- Booking has no Idempotency-Key yet (a double-click could create two serials; the UI will disable the button).
+- Patient phone accepts Bangladeshi mobiles only.
+- Sessions are created when a date is viewed or booked (no nightly job until the job queue exists).
+- A session whose schedule changed after serials were given keeps its old time; staff see it in the queue.
+- Nothing committed for Phase 3 yet.
+
+## Phase 2 — Identity & tenancy · complete (2026-11-25), approved
 
 Phase 2 slices: **2.1** backend identity + tenancy core (approved) · **2.2** members, invitations, role changes,
 ownership transfer, TOTP 2FA (approved) · **2.3** frontend (done). Owner said "phase 2" on 2026-11-25; taken as
@@ -228,5 +309,6 @@ approval of Phase 1 and DATABASE.md v0.2.
 - VPS + domain (needed for staging deploy).
 
 ### Next
-Decide the next step after owner review of slice 2.3: Phase 3 (Facebook Page + webhooks + inbox) as planned,
-or the healthcare dashboard first (proposed reorder, still open). Committing the work to git is also pending.
+After owner review of slice 3.2: commit, merge `feature/healthcare-dashboard` into `main`, then demo to clinics.
+Next build phase: Facebook Page + webhooks + inbox (needs the owner's Meta developer account), then the AI reply
+engine that books serials with the healthcare tools.

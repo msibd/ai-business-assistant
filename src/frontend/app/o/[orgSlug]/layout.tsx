@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { ChevronsUpDown, House, LogOut, Menu, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { ChevronsUpDown, House, ListOrdered, LogOut, Menu, Settings, ShieldCheck, Stethoscope, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -43,6 +43,8 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   const base = `/o/${org.slug}`;
   const nav = [
     { href: base, label: t.shell.home, icon: House, show: true },
+    { href: `${base}/queue`, label: t.clinic.nav.queue, icon: ListOrdered, show: true },
+    { href: `${base}/clinic`, label: t.clinic.nav.setup, icon: Stethoscope, show: hasRole(org.role, "admin") },
     { href: `${base}/team`, label: t.shell.team, icon: Users, show: hasRole(org.role, "admin") },
     { href: `${base}/settings`, label: t.shell.settings, icon: Settings, show: true },
   ].filter((item) => item.show);

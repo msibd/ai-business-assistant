@@ -86,6 +86,14 @@ Role column = minimum role (Owner > Admin > Agent > Viewer). SA = super admin.
 | GET | /orgs/{orgId}/knowledge/gaps [PROPOSED] | Admin |
 
 ### Healthcare pack (MVP)
+
+> **As implemented (slice 3.1):** setup rows are never deleted — `POST …/{id}/deactivate` and `/activate`
+> replace DELETE for locations, doctors and services. Leave/changed hours live under **`/clinic/overrides`**
+> (create returns `{ override, affectedBookings }`). `GET /clinic/sessions?from=&to=&doctorId=` creates missing
+> sessions on demand (max 31 days). Booking: `POST /appointments` with `{ sessionId, patientName, patientPhone,
+> patientAge?, visitType: new|follow_up|report, serviceId?, walkIn }` → 201; errors `session_full`,
+> `session_closed`, `session_in_past`, `walk_in_today_only`. Status: `POST /appointments/{id}/arrived|seen|no-show|cancel|reschedule`.
+
 | Method | Path | Role |
 |---|---|---|
 | GET / POST | /orgs/{orgId}/clinic/locations | Viewer / Admin |

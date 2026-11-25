@@ -5,8 +5,9 @@ in Bangla, Banglish and English, using only business-approved data, and hands of
 
 **First industry (decided):** dental clinics (appointment/serial booking, admin only, no medical advice).
 
-**Status:** Phase 2 (identity & tenancy) complete: slices 2.1 backend core, 2.2 members/invitations/2FA,
-2.3 frontend. 2.3 awaiting owner review. Phase 3 starts only after approval.
+**Status:** Phase 2 complete and committed on `main`. Phase 3 = healthcare dashboard (reordered before
+Facebook/inbox) on branch `feature/healthcare-dashboard`: slice 3.1 backend committed; slice 3.2 frontend (queue,
+booking, clinic setup) done, awaiting review and not committed yet.
 See `docs/IMPLEMENTATION-STATUS.md`.
 
 ## Stack (agreed in the brief)

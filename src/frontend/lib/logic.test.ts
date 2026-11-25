@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, parseProblem } from "@/lib/api";
 import { safeNextPath } from "@/lib/auth";
-import { describeError, format, messagesFor } from "@/lib/i18n";
+import { numberOrNull, splitList } from "@/lib/clinic";
+import { addDays, describeError, format, formatMoney, formatNumber, messagesFor, todayIn } from "@/lib/i18n";
 import { bn, en } from "@/lib/i18n/messages";
 import { hasRole } from "@/lib/org";
 
@@ -67,6 +68,38 @@ describe("hasRole", () => {
     expect(hasRole("admin", "admin")).toBe(true);
     expect(hasRole("agent", "admin")).toBe(false);
     expect(hasRole("viewer", "agent")).toBe(false);
+  });
+});
+
+describe("clinic helpers", () => {
+  it("maps clinic error codes (e.g. session_full) to localized messages", () => {
+    const t = messagesFor("bn");
+    expect(describeError(t, new ApiError(409, { code: "session_full" }))).toBe(bn.clinic.errors.session_full);
+    expect(describeError(messagesFor("en"), new ApiError(409, { code: "schedule_overlap" }))).toBe(en.clinic.errors.schedule_overlap);
+  });
+
+  it("does calendar arithmetic on dates without time zone drift", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("computes today in the clinic's time zone, not the browser's", () => {
+    // 20:00 UTC on 25 Nov is already 26 Nov in Dhaka (UTC+6).
+    expect(todayIn("Asia/Dhaka", new Date("2026-11-25T20:00:00Z"))).toBe("2026-11-26");
+    expect(todayIn("UTC", new Date("2026-11-25T20:00:00Z"))).toBe("2026-11-25");
+  });
+
+  it("formats numbers and money with Bangla digits in Bangla", () => {
+    expect(formatNumber("bn", 12)).toBe("১২");
+    expect(formatMoney("en", 1200)).toBe("৳1,200");
+    expect(formatMoney("bn", null)).toBe("");
+  });
+
+  it("parses optional numbers and comma lists from inputs", () => {
+    expect(numberOrNull("")).toBeNull();
+    expect(numberOrNull(" 800 ")).toBe(800);
+    expect(numberOrNull("abc")).toBeNull();
+    expect(splitList("root canel, , দাঁতের নার্ভ ")).toEqual(["root canel", "দাঁতের নার্ভ"]);
   });
 });
 
