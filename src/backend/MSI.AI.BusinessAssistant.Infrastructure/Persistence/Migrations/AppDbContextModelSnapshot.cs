@@ -677,6 +677,431 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.ChannelConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("AccessTokenCiphertext")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("access_token_ciphertext");
+
+                    b.Property<Guid?>("ConnectedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("connected_by_user_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("external_id");
+
+                    b.Property<DateTimeOffset?>("LastVerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_verified_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<short>("TokenKeyVersion")
+                        .HasColumnType("smallint")
+                        .HasColumnName("token_key_version");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_channel_connections");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_channel_connections_organization_id_id");
+
+                    b.HasIndex("ConnectedByUserId")
+                        .HasDatabaseName("ix_channel_connections_connected_by_user_id");
+
+                    b.HasIndex("Provider", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_channel_connections_active_external")
+                        .HasFilter("status <> 'disconnected'");
+
+                    b.ToTable("channel_connections", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_channel_connections_provider", "provider IN ('facebook_page')");
+
+                            t.HasCheckConstraint("ck_channel_connections_status", "status IN ('active', 'token_invalid', 'disconnected')");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_member_id");
+
+                    b.Property<Guid>("ChannelConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("channel_connection_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<Guid>("CustomerIdentityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_identity_id");
+
+                    b.Property<string>("HandlingMode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("handling_mode");
+
+                    b.Property<DateTimeOffset?>("LastCustomerMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_customer_message_at");
+
+                    b.Property<DateTimeOffset>("LastMessageAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_message_at");
+
+                    b.Property<string>("LastMessagePreview")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("last_message_preview");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("UnreadCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("unread_count");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_conversations");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_conversations_organization_id_id");
+
+                    b.HasIndex("AssignedMemberId")
+                        .HasDatabaseName("ix_conversations_assigned_member_id");
+
+                    b.HasIndex("CustomerIdentityId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_conversations_one_open_per_identity")
+                        .HasFilter("status = 'open'");
+
+                    b.HasIndex("OrganizationId", "ChannelConnectionId")
+                        .HasDatabaseName("ix_conversations_organization_id_channel_connection_id");
+
+                    b.HasIndex("OrganizationId", "CustomerId")
+                        .HasDatabaseName("ix_conversations_organization_id_customer_id");
+
+                    b.HasIndex("OrganizationId", "CustomerIdentityId")
+                        .HasDatabaseName("ix_conversations_organization_id_customer_identity_id");
+
+                    b.HasIndex("OrganizationId", "AssignedMemberId", "Status")
+                        .HasDatabaseName("ix_conversations_organization_id_assigned_member_id_status");
+
+                    b.HasIndex("OrganizationId", "Status", "LastMessageAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_conversations_organization_id_status_last_message_at");
+
+                    b.ToTable("conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_conversations_mode", "handling_mode IN ('ai', 'human')");
+
+                            t.HasCheckConstraint("ck_conversations_status", "status IN ('open', 'closed')");
+
+                            t.HasCheckConstraint("ck_conversations_unread", "unread_count >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("display_name");
+
+                    b.Property<DateTimeOffset>("FirstSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_seen_at");
+
+                    b.Property<DateTimeOffset>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("phone");
+
+                    b.PrimitiveCollection<List<string>>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customers");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_customers_organization_id_id");
+
+                    b.HasIndex("DisplayName")
+                        .HasDatabaseName("ix_customers_display_name");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("DisplayName"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("DisplayName"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("OrganizationId", "LastSeenAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_customers_organization_id_last_seen_at");
+
+                    b.ToTable("customers", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_customers_notes_len", "char_length(notes) <= 2000");
+
+                            t.HasCheckConstraint("ck_customers_phone", "phone IS NULL OR phone ~ '^\\+[0-9]{8,15}$'");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.CustomerChannelIdentity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChannelConnectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("channel_connection_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<string>("ExternalUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("external_user_id");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("ProfileName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("profile_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_customer_channel_identities");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_customer_channel_identities_organization_id_id");
+
+                    b.HasIndex("ChannelConnectionId", "ExternalUserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_customer_channel_identities_channel_connection_id_external_");
+
+                    b.HasIndex("OrganizationId", "ChannelConnectionId")
+                        .HasDatabaseName("ix_customer_channel_identities_organization_id_channel_connect");
+
+                    b.HasIndex("OrganizationId", "CustomerId")
+                        .HasDatabaseName("ix_customer_channel_identities_organization_id_customer_id");
+
+                    b.ToTable("customer_channel_identities", (string)null);
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("delivery_status");
+
+                    b.Property<string>("Direction")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("direction");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("external_id");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<Guid?>("SenderMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_member_id");
+
+                    b.Property<string>("SenderType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("sender_type");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_messages");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_messages_organization_id_id");
+
+                    b.HasIndex("SenderMemberId")
+                        .HasDatabaseName("ix_messages_sender_member_id");
+
+                    b.HasIndex("ConversationId", "SentAt")
+                        .HasDatabaseName("ix_messages_conversation_id_sent_at");
+
+                    b.HasIndex("OrganizationId", "ConversationId")
+                        .HasDatabaseName("ix_messages_organization_id_conversation_id");
+
+                    b.HasIndex("OrganizationId", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_messages_organization_id_external_id")
+                        .HasFilter("external_id IS NOT NULL");
+
+                    b.HasIndex("OrganizationId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_messages_organization_id_idempotency_key")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.ToTable("messages", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_messages_delivery", "delivery_status IN ('received', 'queued', 'sent', 'failed')");
+
+                            t.HasCheckConstraint("ck_messages_direction", "direction IN ('inbound', 'outbound')");
+
+                            t.HasCheckConstraint("ck_messages_sender", "sender_type IN ('customer', 'ai', 'agent', 'page')");
+
+                            t.HasCheckConstraint("ck_messages_text_len", "char_length(text) <= 20000");
+                        });
+                });
+
             modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Organizations.Invitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -896,6 +1321,168 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_members_role", "role IN ('viewer', 'agent', 'admin', 'owner')");
 
                             t.HasCheckConstraint("ck_members_status", "status IN ('active', 'disabled')");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Platform.InboundWebhookEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("Attempts")
+                        .HasColumnType("smallint")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("event_key");
+
+                    b.Property<string>("ExternalAccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("external_account_id");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("last_error");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("processed_at");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inbound_webhook_events");
+
+                    b.HasIndex("Provider", "EventKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_inbound_webhook_events_provider_event_key");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_inbound_webhook_events_status_created_at");
+
+                    b.ToTable("inbound_webhook_events", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_webhook_events_status", "status IN ('pending', 'done', 'ignored', 'failed')");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Platform.Job", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<short>("Attempts")
+                        .HasColumnType("smallint")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DedupeKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("dedupe_key");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("LockedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("locked_by");
+
+                    b.Property<DateTimeOffset?>("LockedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_until");
+
+                    b.Property<short>("MaxAttempts")
+                        .HasColumnType("smallint")
+                        .HasColumnName("max_attempts");
+
+                    b.Property<Guid?>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTimeOffset>("RunAfter")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("run_after");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_jobs");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_jobs_dedupe_key")
+                        .HasFilter("dedupe_key IS NOT NULL AND status IN ('pending', 'running')");
+
+                    b.HasIndex("LockedUntil")
+                        .HasDatabaseName("ix_jobs_running")
+                        .HasFilter("status = 'running'");
+
+                    b.HasIndex("RunAfter")
+                        .HasDatabaseName("ix_jobs_due")
+                        .HasFilter("status = 'pending'");
+
+                    b.ToTable("jobs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_jobs_status", "status IN ('pending', 'running', 'succeeded', 'dead')");
                         });
                 });
 
@@ -1257,6 +1844,149 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("OrganizationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_schedule_overrides_clinic_locations_organization_id_locatio");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.ChannelConnection", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ConnectedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_channel_connections_users_connected_by_user_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_channel_connections_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Conversation", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.OrganizationMember", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_conversations_organization_members_assigned_member_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_organizations_organization_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.ChannelConnection", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ChannelConnectionId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_channel_connections_organization_id_channel_c");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "CustomerId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_customers_organization_id_customer_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.CustomerChannelIdentity", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "CustomerIdentityId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_conversations_customer_channel_identities_organization_id_c");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Customer", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customers_organizations_organization_id");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.CustomerChannelIdentity", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_channel_identities_organizations_organization_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.ChannelConnection", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ChannelConnectionId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_channel_identities_channel_connections_organizatio");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "CustomerId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_customer_channel_identities_customers_organization_id_custo");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Message", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_messages_organizations_organization_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.OrganizationMember", null)
+                        .WithMany()
+                        .HasForeignKey("SenderMemberId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_messages_organization_members_sender_member_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ConversationId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_messages_conversations_organization_id_conversation_id");
+
+                    b.OwnsMany("MSI.AI.BusinessAssistant.Domain.Messaging.MessageAttachment", "Attachments", b1 =>
+                        {
+                            b1.Property<Guid>("MessageId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Type")
+                                .IsRequired();
+
+                            b1.Property<string>("Url");
+
+                            b1.HasKey("MessageId", "__synthesizedOrdinal");
+
+                            b1.ToTable("messages");
+
+                            b1
+                                .ToJson("attachments")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("MessageId")
+                                .HasConstraintName("fk_messages_messages_message_id");
+                        });
+
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Organizations.Invitation", b =>

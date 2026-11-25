@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Domain.Auditing;
 using MSI.AI.BusinessAssistant.Domain.Healthcare;
+using MSI.AI.BusinessAssistant.Domain.Messaging;
+using MSI.AI.BusinessAssistant.Domain.Platform;
 using MSI.AI.BusinessAssistant.Domain.Organizations;
 
 namespace MSI.AI.BusinessAssistant.Application.Abstractions;
@@ -21,6 +23,14 @@ public interface IAppDbContext
     DbSet<ScheduleOverride> ScheduleOverrides { get; }
     DbSet<AppointmentSession> AppointmentSessions { get; }
     DbSet<Appointment> Appointments { get; }
+
+    DbSet<ChannelConnection> ChannelConnections { get; }
+    DbSet<Customer> Customers { get; }
+    DbSet<CustomerChannelIdentity> CustomerChannelIdentities { get; }
+    DbSet<Conversation> Conversations { get; }
+    DbSet<Message> Messages { get; }
+    DbSet<InboundWebhookEvent> InboundWebhookEvents { get; }
+    DbSet<Job> Jobs { get; }
 
     /// <summary>Read-only projection of user accounts (the Identity user lives in Infrastructure).</summary>
     IQueryable<UserSummary> Users { get; }

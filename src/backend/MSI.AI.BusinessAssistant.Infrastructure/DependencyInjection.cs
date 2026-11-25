@@ -7,6 +7,9 @@ using Microsoft.Extensions.Options;
 using MSI.AI.BusinessAssistant.Application.Abstractions;
 using MSI.AI.BusinessAssistant.Infrastructure.Email;
 using MSI.AI.BusinessAssistant.Infrastructure.Identity;
+using MSI.AI.BusinessAssistant.Infrastructure.Jobs;
+using MSI.AI.BusinessAssistant.Infrastructure.Meta;
+using MSI.AI.BusinessAssistant.Infrastructure.Security;
 using MSI.AI.BusinessAssistant.Infrastructure.Persistence;
 using MSI.AI.BusinessAssistant.Infrastructure.Tenancy;
 
@@ -46,6 +49,15 @@ public static class DependencyInjection
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddScoped<ISerialAllocator, SerialAllocator>();
+
+        // Channels, Meta Graph API, token encryption, background jobs
+        services.AddOptions<MetaOptions>().Bind(configuration.GetSection(MetaOptions.SectionName));
+        services.AddOptions<TokenEncryptionOptions>().Bind(configuration.GetSection(TokenEncryptionOptions.SectionName));
+        services.AddOptions<WorkerOptions>().Bind(configuration.GetSection(WorkerOptions.SectionName));
+        services.AddSingleton<ITokenProtector, TokenProtector>();
+        services.AddHttpClient<IMessengerClient, MetaGraphClient>(http => http.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<JobRunner>();
+        services.AddHostedService<JobWorker>();
 
         services.AddIdentityCore<ApplicationUser>(options =>
             {

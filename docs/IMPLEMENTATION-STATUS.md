@@ -1,5 +1,23 @@
 # Implementation Status
 
+## Current phase: 4 — Facebook Page + inbox (branch `feature/facebook-inbox`, not committed yet)
+
+### Slice 4.1 result (backend: channels, Meta webhooks, jobs, inbox API, SignalR)
+- Domain: `ChannelConnection`, `Customer`, `CustomerChannelIdentity`, `Conversation` (24 h reply window),
+  `Message`; platform `InboundWebhookEvent`, `Job` (backoff 10 s × 2^n, dead after 5 attempts).
+- Connect Page (`/channels/facebook/available-pages`, `/connect`, `DELETE /channels/{id}`): Page token stored
+  AES-256-GCM encrypted (versioned key `Security:TokenEncryption`); one Page = one business (409 `page_connected_elsewhere`).
+- `GET/POST /webhooks/meta`: verify challenge; HMAC-SHA256 signature on the raw body (401 otherwise); one stored
+  event per `mid`; processed by the PostgreSQL job worker (`FOR UPDATE SKIP LOCKED`).
+- Inbox API: list/filter/cursor, messages, read, assign (agents only themselves), close/reopen, reply with
+  `Idempotency-Key`, customer view/edit. Expired token (Graph 190) marks the channel `token_invalid`.
+- SignalR hub `/hubs/inbox` (`conversationChanged` per organization group).
+- Migration `ChannelsAndInbox` applied to the dev DB.
+- Tests: backend 135/135 (new: 7 unit, 11 integration with a fake Meta client — signature, retry dedupe, echo,
+  idempotent reply, 24 h window, token expiry, cross-tenant isolation, roles, disconnected Page).
+- Not done yet: frontend inbox + connect UI (slice 4.2), real Meta app test (owner must create the Meta app),
+  data-deletion/deauthorize callbacks, webhook payload retention job, webhook rate limit.
+
 ## Current phase: 3 — Healthcare dashboard (reordered before Facebook/inbox, owner decision 2026-11-25)
 
 Git: Phases 0–2 committed on `main` (`0c2afac`). Phase 3 slices 3.1 (`9f09dba`) and 3.2 (`381ff33`) merged into

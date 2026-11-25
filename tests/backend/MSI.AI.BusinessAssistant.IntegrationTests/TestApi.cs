@@ -33,6 +33,11 @@ public sealed class TestApiFactory(string connectionString, int authPermitPerMin
 {
     public CapturingEmailSender Email { get; } = new();
 
+    public FakeMessengerClient Messenger { get; } = new();
+
+    public const string MetaAppSecret = "test-app-secret";
+    public const string MetaVerifyToken = "test-verify-token";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -41,10 +46,18 @@ public sealed class TestApiFactory(string connectionString, int authPermitPerMin
         builder.UseSetting("Smtp:Host", "localhost");
         builder.UseSetting("Smtp:FromAddress", "no-reply@test.local");
         builder.UseSetting("RateLimiting:AuthPermitPerMinute", authPermitPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        builder.UseSetting("Meta:AppId", "test-app");
+        builder.UseSetting("Meta:AppSecret", MetaAppSecret);
+        builder.UseSetting("Meta:VerifyToken", MetaVerifyToken);
+        builder.UseSetting("Security:TokenEncryption:CurrentVersion", "1");
+        builder.UseSetting("Security:TokenEncryption:Keys:1", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()));
+        builder.UseSetting("Workers:Enabled", "false"); // tests run jobs explicitly (deterministic)
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Email);
+            services.RemoveAll<IMessengerClient>();
+            services.AddSingleton<IMessengerClient>(Messenger);
         });
     }
 

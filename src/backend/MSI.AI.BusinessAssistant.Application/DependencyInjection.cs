@@ -2,7 +2,9 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Application.Features.Auth;
+using MSI.AI.BusinessAssistant.Application.Abstractions;
 using MSI.AI.BusinessAssistant.Application.Features.Healthcare;
+using MSI.AI.BusinessAssistant.Application.Features.Messaging;
 using MSI.AI.BusinessAssistant.Application.Features.Organizations;
 
 namespace MSI.AI.BusinessAssistant.Application;
@@ -54,6 +56,12 @@ public static class DependencyInjection
         services.AddScoped<OverrideHandlers>();
         services.AddScoped<SessionHandlers>();
         services.AddScoped<AppointmentHandlers>();
+
+        // Channels and inbox
+        services.AddScoped<ChannelHandlers>();
+        services.AddScoped<InboxHandlers>();
+        services.AddScoped<MessengerWebhookIngest>();
+        services.AddScoped<IJobHandler, MessengerEventProcessor>();
 
         return services;
     }

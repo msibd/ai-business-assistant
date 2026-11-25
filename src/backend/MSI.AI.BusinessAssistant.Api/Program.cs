@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using MSI.AI.BusinessAssistant.Api.Endpoints;
 using MSI.AI.BusinessAssistant.Api.Infrastructure;
+using MSI.AI.BusinessAssistant.Api.Realtime;
 using MSI.AI.BusinessAssistant.Application;
 using MSI.AI.BusinessAssistant.Application.Abstractions;
 using MSI.AI.BusinessAssistant.Infrastructure;
@@ -76,6 +77,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAut
         options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
     });
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IInboxNotifier, SignalRInboxNotifier>();
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -134,5 +137,8 @@ var api = app.MapGroup("/api/v1").RequireAntiforgeryForUnsafeMethods();
 api.MapAuthEndpoints();
 api.MapOrganizationEndpoints();
 api.MapHealthcareEndpoints();
+api.MapMessagingEndpoints();
+app.MapMetaWebhooks();
+app.MapHub<InboxHub>(InboxHub.Path);
 
 await app.RunAsync();

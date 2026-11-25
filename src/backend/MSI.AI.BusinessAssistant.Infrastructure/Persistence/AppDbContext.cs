@@ -7,6 +7,8 @@ using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Domain.Auditing;
 using MSI.AI.BusinessAssistant.Domain.Common;
 using MSI.AI.BusinessAssistant.Domain.Healthcare;
+using MSI.AI.BusinessAssistant.Domain.Messaging;
+using MSI.AI.BusinessAssistant.Domain.Platform;
 using MSI.AI.BusinessAssistant.Domain.Organizations;
 using MSI.AI.BusinessAssistant.Infrastructure.Identity;
 
@@ -32,6 +34,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<ScheduleOverride> ScheduleOverrides => Set<ScheduleOverride>();
     public DbSet<AppointmentSession> AppointmentSessions => Set<AppointmentSession>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
+
+    public DbSet<ChannelConnection> ChannelConnections => Set<ChannelConnection>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerChannelIdentity> CustomerChannelIdentities => Set<CustomerChannelIdentity>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
+    public DbSet<InboundWebhookEvent> InboundWebhookEvents => Set<InboundWebhookEvent>();
+    public DbSet<Job> Jobs => Set<Job>();
 
     IQueryable<UserSummary> IAppDbContext.Users =>
         Users.AsNoTracking().Select(u => new UserSummary { Id = u.Id, Email = u.Email!, FullName = u.FullName });

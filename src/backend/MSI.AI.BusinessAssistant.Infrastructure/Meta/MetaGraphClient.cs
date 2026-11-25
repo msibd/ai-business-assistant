@@ -1,0 +1,150 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using MSI.AI.BusinessAssistant.Application.Abstractions;
+
+namespace MSI.AI.BusinessAssistant.Infrastructure.Meta;
+
+public sealed class MetaOptions
+{
+    public const string SectionName = "Meta";
+
+    public string AppId { get; set; } = string.Empty;
+
+    /// <summary>Secret: from environment only. Used for webhook signatures and token exchange.</summary>
+    public string AppSecret { get; set; } = string.Empty;
+
+    /// <summary>The string typed into the Meta dashboard's "Verify Token" field.</summary>
+    public string VerifyToken { get; set; } = string.Empty;
+
+    /// <summary>Pin a version listed on developers.facebook.com/docs/graph-api/changelog/versions; check on each deploy.</summary>
+    public string GraphApiVersion { get; set; } = "v26.0";
+
+    public string GraphBaseUrl { get; set; } = "https://graph.facebook.com";
+
+    public bool IsConfigured => AppId.Length > 0 && AppSecret.Length > 0;
+}
+
+/// <summary>
+/// Meta Graph API over HTTP. Tokens go in the query string as Meta documents, so request URLs are never logged
+/// (HttpClient logging is turned down for this client in appsettings).
+/// </summary>
+internal sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> options) : IMessengerClient
+{
+    private MetaOptions O => options.Value;
+
+    public bool IsConfigured => O.IsConfigured;
+
+    private string Url(string path, params (string Key, string Value)[] query) =>
+        $"{O.GraphBaseUrl.TrimEnd('/')}/{O.GraphApiVersion}/{path}?" +
+        string.Join('&', query.Select(q => $"{q.Key}={Uri.EscapeDataString(q.Value)}"));
+
+    public async Task<string> ExchangeUserTokenAsync(string shortLivedUserToken, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        var json = await GetJsonAsync(Url("oauth/access_token", ("grant_type", "fb_exchange_token"), ("client_id", O.AppId),
+            ("client_secret", O.AppSecret), ("fb_exchange_token", shortLivedUserToken)), cancellationToken);
+        return json.GetProperty("access_token").GetString() ?? throw new HttpRequestException("No access token returned.");
+    }
+
+    public async Task<IReadOnlyList<FacebookPageInfo>> GetPagesAsync(string userToken, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        var json = await GetJsonAsync(Url("me/accounts", ("fields", "id,name,access_token,tasks"), ("limit", "100"),
+            ("access_token", userToken)), cancellationToken);
+        return [.. json.GetProperty("data").EnumerateArray().Select(p => new FacebookPageInfo(
+            p.GetProperty("id").GetString()!,
+            p.GetProperty("name").GetString() ?? "",
+            p.GetProperty("access_token").GetString()!,
+            p.TryGetProperty("tasks", out var tasks) ? [.. tasks.EnumerateArray().Select(t => t.GetString()!)] : []))];
+    }
+
+    public async Task SubscribeAppAsync(string pageId, string pageToken, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        using var response = await http.PostAsync(Url($"{pageId}/subscribed_apps",
+            ("subscribed_fields", "messages,message_echoes"), ("access_token", pageToken)), null, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task UnsubscribeAppAsync(string pageId, string pageToken, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        using var response = await http.DeleteAsync(Url($"{pageId}/subscribed_apps", ("access_token", pageToken)), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<SendResult> SendTextAsync(string pageId, string pageToken, string recipientPsid, string text,
+        CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        var body = new { recipient = new { id = recipientPsid }, messaging_type = "RESPONSE", message = new { text } };
+        using var response = await http.PostAsJsonAsync(Url($"{pageId}/messages", ("access_token", pageToken)), body, cancellationToken);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        if (response.IsSuccessStatusCode && json.TryGetProperty("message_id", out var id))
+        {
+            return new SendResult(id.GetString(), SendFailure.None, null);
+        }
+
+        var code = json.TryGetProperty("error", out var error) && error.TryGetProperty("code", out var c) ? c.GetInt32() : 0;
+        var failure = code switch
+        {
+            190 => SendFailure.InvalidToken,
+            10 or 551 or 1545041 => SendFailure.NotAllowed,
+            4 or 613 => SendFailure.RateLimited,
+            _ => SendFailure.Other,
+        };
+        return new SendResult(null, failure, $"graph_{code}");
+    }
+
+    public async Task<string?> GetUserNameAsync(string psid, string pageToken, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync(Url(psid, ("fields", "first_name,last_name"), ("access_token", pageToken)), cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        var first = json.TryGetProperty("first_name", out var f) ? f.GetString() : null;
+        var last = json.TryGetProperty("last_name", out var l) ? l.GetString() : null;
+        var name = $"{first} {last}".Trim();
+        return name.Length > 0 ? name : null;
+    }
+
+    private async Task<JsonElement> GetJsonAsync(string url, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(url, ct);
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+    }
+
+    /// <summary>Throws without including the URL (it contains tokens) or the raw body.</summary>
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var code = 0;
+        try
+        {
+            var json = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+            code = json.TryGetProperty("error", out var e) && e.TryGetProperty("code", out var c) ? c.GetInt32() : 0;
+        }
+        catch (JsonException)
+        {
+        }
+
+        throw new HttpRequestException($"Meta Graph API error {code} (HTTP {(int)response.StatusCode}).", null, response.StatusCode);
+    }
+
+    private void EnsureConfigured()
+    {
+        if (!O.IsConfigured)
+        {
+            throw new MetaNotConfiguredException();
+        }
+    }
+}
