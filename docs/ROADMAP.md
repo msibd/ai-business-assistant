@@ -18,5 +18,9 @@ Durations are rough estimates for one developer working with Claude; they are no
 
 Pilot customers for Phase 6 are dental clinics / doctor chambers. Before Phase 4, interview 5–10 clinics.
 
+**Reorder (owner decision, 2026-11-25):** after Phase 2 the healthcare dashboard (sessions, serial booking,
+queue — the M16 parts that need no Facebook) is built first, while Meta Business Verification runs in parallel.
+Then Facebook Page + webhooks + inbox (old Phase 3), then the AI reply engine using the healthcare tools.
+
 Critical path: **Meta Business Verification and App Review**. Start in Phase 1; development continues
 with our own test Pages in development mode while waiting.

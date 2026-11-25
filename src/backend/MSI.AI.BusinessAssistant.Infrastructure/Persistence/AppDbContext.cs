@@ -6,6 +6,7 @@ using MSI.AI.BusinessAssistant.Application.Abstractions;
 using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Domain.Auditing;
 using MSI.AI.BusinessAssistant.Domain.Common;
+using MSI.AI.BusinessAssistant.Domain.Healthcare;
 using MSI.AI.BusinessAssistant.Domain.Organizations;
 using MSI.AI.BusinessAssistant.Infrastructure.Identity;
 
@@ -23,6 +24,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<ClinicLocation> ClinicLocations => Set<ClinicLocation>();
+    public DbSet<Doctor> Doctors => Set<Doctor>();
+    public DbSet<ClinicService> ClinicServices => Set<ClinicService>();
+    public DbSet<DoctorSchedule> DoctorSchedules => Set<DoctorSchedule>();
+    public DbSet<ScheduleOverride> ScheduleOverrides => Set<ScheduleOverride>();
+    public DbSet<AppointmentSession> AppointmentSessions => Set<AppointmentSession>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
 
     IQueryable<UserSummary> IAppDbContext.Users =>
         Users.AsNoTracking().Select(u => new UserSummary { Id = u.Id, Email = u.Email!, FullName = u.FullName });

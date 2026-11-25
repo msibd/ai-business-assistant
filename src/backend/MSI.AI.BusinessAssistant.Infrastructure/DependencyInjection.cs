@@ -45,6 +45,7 @@ public static class DependencyInjection
                 .AddInterceptors(sp.GetRequiredService<TenantWriteGuardInterceptor>());
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+        services.AddScoped<ISerialAllocator, SerialAllocator>();
 
         services.AddIdentityCore<ApplicationUser>(options =>
             {

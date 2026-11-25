@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using MSI.AI.BusinessAssistant.Application.Common;
 using MSI.AI.BusinessAssistant.Application.Features.Auth;
+using MSI.AI.BusinessAssistant.Application.Features.Healthcare;
 using MSI.AI.BusinessAssistant.Application.Features.Organizations;
 
 namespace MSI.AI.BusinessAssistant.Application;
@@ -42,6 +43,17 @@ public static class DependencyInjection
         services.AddScoped<ListInvitationsHandler>();
         services.AddScoped<RevokeInvitationHandler>();
         services.AddScoped<AcceptInvitationHandler>();
+
+        // Healthcare pack
+        services.AddScoped<ClinicClock>();
+        services.AddScoped<SessionPlanner>();
+        services.AddScoped<LocationHandlers>();
+        services.AddScoped<DoctorHandlers>();
+        services.AddScoped<ServiceHandlers>();
+        services.AddScoped<ScheduleHandlers>();
+        services.AddScoped<OverrideHandlers>();
+        services.AddScoped<SessionHandlers>();
+        services.AddScoped<AppointmentHandlers>();
 
         return services;
     }

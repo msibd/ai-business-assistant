@@ -133,5 +133,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 var api = app.MapGroup("/api/v1").RequireAntiforgeryForUnsafeMethods();
 api.MapAuthEndpoints();
 api.MapOrganizationEndpoints();
+api.MapHealthcareEndpoints();
 
 await app.RunAsync();
