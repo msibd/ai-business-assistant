@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowLeft, Bot, Paperclip, Send, UserRound } from "lucide-react";
+import { ArrowLeft, Bot, Check, CheckCheck, Paperclip, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FormMessage } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
@@ -246,14 +246,27 @@ function Bubble({ message }: { message: ChatMessage }) {
             )}
           </p>
         ))}
-        <p className={cn("mt-1 text-xs", outbound ? "text-primary-foreground/75" : "text-muted-foreground")}>
-          {outbound && `${who} · `}
+        <p className={cn("mt-1 flex flex-wrap items-center gap-x-1 text-xs", outbound ? "text-primary-foreground/75" : "text-muted-foreground")}>
+          {outbound && <span>{who} ·</span>}
           <time dateTime={message.sentAt}>{formatMoment(locale, message.sentAt)}</time>
-          {message.deliveryStatus === "failed" && ` · ${it.failed}`}
-          {message.deliveryStatus === "queued" && ` · ${it.sending}`}
+          {message.deliveryStatus === "failed" && <span>· {it.failed}</span>}
+          {message.deliveryStatus === "queued" && <span>· {it.sending}</span>}
+          {outbound && message.deliveryStatus === "sent" && <ReceiptTicks receipt={message.receipt} />}
         </p>
       </div>
     </li>
+  );
+}
+
+/** ✓ sent, ✓✓ delivered, highlighted ✓✓ read — the same convention customers know from Messenger/WhatsApp. */
+function ReceiptTicks({ receipt }: { receipt: "delivered" | "read" | null }) {
+  const { t } = useI18n();
+  const it = t.inbox.thread;
+  const label = receipt === "read" ? it.read : receipt === "delivered" ? it.delivered : it.sentTick;
+  return (
+    <span className={cn("inline-flex items-center", receipt === "read" && "font-semibold text-marigold")} title={label} aria-label={label}>
+      {receipt ? <CheckCheck className="size-3.5" aria-hidden /> : <Check className="size-3.5" aria-hidden />}
+    </span>
   );
 }
 

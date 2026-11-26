@@ -75,6 +75,27 @@ public sealed class MessagingTests
     }
 
     [Fact]
+    public void Receipts_are_parsed_and_only_move_forward()
+    {
+        var delivery = MessengerReceipt.TryParse("""{"sender":{"id":"PSID"},"recipient":{"id":"PAGE"},"delivery":{"mids":["m1"],"watermark":1764050000000}}""");
+        var read = MessengerReceipt.TryParse("""{"sender":{"id":"PSID"},"recipient":{"id":"PAGE"},"timestamp":1,"read":{"watermark":1764050060000}}""");
+        Assert.NotNull(delivery);
+        Assert.False(delivery.IsRead);
+        Assert.True(read!.IsRead);
+        Assert.Null(MessengerReceipt.TryParse("""{"sender":{"id":"PSID"},"message":{"mid":"m","text":"hi"}}"""));
+        Assert.Equal("read:PAGE:PSID:1764050060000", read.EventKey("PAGE"));
+
+        var c = NewConversation();
+        Assert.Null(c.ReceiptFor(Now));
+        c.CustomerReceivedUpTo(Now.AddMinutes(1), Now);
+        Assert.Equal("delivered", c.ReceiptFor(Now));
+        c.CustomerReadUpToMoment(Now.AddMinutes(2), Now);
+        c.CustomerReadUpToMoment(Now.AddMinutes(-5), Now); // late, older receipt: ignored
+        Assert.Equal("read", c.ReceiptFor(Now.AddMinutes(2)));
+        Assert.Null(c.ReceiptFor(Now.AddMinutes(3)));       // sent after the watermark
+    }
+
+    [Fact]
     public void Reply_window_is_24_hours_from_the_last_customer_message()
     {
         var conversation = NewConversation();

@@ -13,9 +13,10 @@ public sealed record ConversationListItem(
     Guid? AssignedMemberId, string? AssignedName, string? LastMessagePreview, DateTimeOffset LastMessageAt, int UnreadCount,
     bool CanReply, DateTimeOffset? ReplyWindowEndsAt, string? HandoffReason);
 
+/// <summary><c>Receipt</c>: "delivered" / "read" for business messages the customer's Messenger confirmed, else null.</summary>
 public sealed record MessageDto(
     Guid Id, string Direction, string SenderType, string? SenderName, string? Text, IReadOnlyList<MessageAttachment> Attachments,
-    string DeliveryStatus, string? ErrorCode, DateTimeOffset SentAt);
+    string DeliveryStatus, string? ErrorCode, DateTimeOffset SentAt, string? Receipt = null);
 
 public sealed record CustomerDto(Guid Id, string DisplayName, string? Phone, string? Notes, IReadOnlyList<string> Tags,
     DateTimeOffset FirstSeenAt, DateTimeOffset LastSeenAt);
@@ -120,7 +121,8 @@ public sealed class InboxHandlers(
 
     public async Task<Result<IReadOnlyList<MessageDto>>> MessagesAsync(Guid conversationId, DateTimeOffset? before, CancellationToken ct)
     {
-        if (!await db.Conversations.AnyAsync(c => c.Id == conversationId, ct))
+        var conversation = await db.Conversations.AsNoTracking().SingleOrDefaultAsync(c => c.Id == conversationId, ct);
+        if (conversation is null)
         {
             return Error.NotFound();
         }
@@ -137,7 +139,10 @@ public sealed class InboxHandlers(
             .ToListAsync(ct);
 
         return rows.OrderBy(x => x.m.SentAt).Select(x => new MessageDto(x.m.Id, Text(x.m.Direction), Text(x.m.SenderType),
-            x.SenderName, x.m.Text, x.m.Attachments, Text(x.m.DeliveryStatus), x.m.ErrorCode, x.m.SentAt)).ToList();
+            x.SenderName, x.m.Text, x.m.Attachments, Text(x.m.DeliveryStatus), x.m.ErrorCode, x.m.SentAt,
+            x.m.Direction == MessageDirection.Outbound && x.m.DeliveryStatus == DeliveryStatus.Sent
+                ? conversation.ReceiptFor(x.m.SentAt)
+                : null)).ToList();
     }
 
     public async Task<Result> MarkReadAsync(Guid id, CancellationToken ct)

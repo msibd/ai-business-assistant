@@ -76,6 +76,11 @@ public sealed class MessengerWebhookIngest(IAppDbContext db, TimeProvider clock)
                 {
                     events.Add(InboundWebhookEvent.Receive(Provider, key, pageId, item.GetRawText(), now));
                 }
+                else if (MessengerReceipt.TryParse(item.GetRawText()) is { } receipt)
+                {
+                    // Receipts have no mid: the (kind, customer, watermark) triple identifies a delivery from Meta.
+                    events.Add(InboundWebhookEvent.Receive(Provider, receipt.EventKey(pageId), pageId, item.GetRawText(), now));
+                }
             }
         }
 
@@ -139,6 +144,12 @@ public sealed class MessengerEventProcessor(
         }
 
         tenant.Set(channel.OrganizationId, OrganizationRole.Owner); // system work inside this tenant
+
+        if (MessengerReceipt.TryParse(stored.Payload) is { } receipt)
+        {
+            await ApplyReceiptAsync(channel, receipt, stored, now, ct);
+            return;
+        }
 
         var parsed = MessengerEvent.Parse(stored.Payload);
         var psid = parsed.IsEcho ? parsed.RecipientId : parsed.SenderId;
@@ -209,6 +220,36 @@ public sealed class MessengerEventProcessor(
         await notifier.ConversationChangedAsync(channel.OrganizationId, conversation.Id, ct);
     }
 
+    /// <summary>Delivery/read receipt: moves the conversation's watermark. Unknown customers are ignored (nothing to mark).</summary>
+    private async Task ApplyReceiptAsync(ChannelConnection channel, MessengerReceipt receipt, InboundWebhookEvent stored,
+        DateTimeOffset now, CancellationToken ct)
+    {
+        var identity = await db.CustomerChannelIdentities
+            .SingleOrDefaultAsync(i => i.ChannelConnectionId == channel.Id && i.ExternalUserId == receipt.CustomerId, ct);
+        var conversation = identity is null
+            ? null
+            : await db.Conversations.Where(c => c.CustomerIdentityId == identity.Id).OrderByDescending(c => c.LastMessageAt).FirstOrDefaultAsync(ct);
+        if (conversation is null)
+        {
+            stored.Ignore("Receipt for an unknown conversation.", now);
+            await db.SaveChangesAsync(ct);
+            return;
+        }
+
+        if (receipt.IsRead)
+        {
+            conversation.CustomerReadUpToMoment(receipt.Watermark, now);
+        }
+        else
+        {
+            conversation.CustomerReceivedUpTo(receipt.Watermark, now);
+        }
+
+        stored.Processed(channel.OrganizationId, now);
+        await db.SaveChangesAsync(ct);
+        await notifier.ConversationChangedAsync(channel.OrganizationId, conversation.Id, ct);
+    }
+
     private async Task<string?> TryGetNameAsync(ChannelConnection channel, string psid, CancellationToken ct)
     {
         if (!messenger.IsConfigured || !tokens.IsConfigured)
@@ -229,6 +270,38 @@ public sealed class MessengerEventProcessor(
             // after a key problem). A broken token still surfaces when an agent replies (channel marked for reconnect).
             return null;
         }
+    }
+}
+
+/// <summary>
+/// A Messenger delivery or read receipt: <c>{"sender":{"id":PSID},"delivery":{"watermark":ms}}</c> or
+/// <c>{"sender":{"id":PSID},"read":{"watermark":ms}}</c>. Everything the Page sent up to the watermark was
+/// delivered / read.
+/// </summary>
+public sealed record MessengerReceipt(string CustomerId, bool IsRead, DateTimeOffset Watermark)
+{
+    public string EventKey(string pageId) =>
+        $"{(IsRead ? "read" : "delivery")}:{pageId}:{CustomerId}:{Watermark.ToUnixTimeMilliseconds()}";
+
+    public static MessengerReceipt? TryParse(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var item = doc.RootElement;
+        if (item.TryGetProperty("message", out _)
+            || !item.TryGetProperty("sender", out var sender) || !sender.TryGetProperty("id", out var id) || id.GetString() is not { Length: > 0 } psid)
+        {
+            return null;
+        }
+
+        var isRead = item.TryGetProperty("read", out var body);
+        if (!isRead && !item.TryGetProperty("delivery", out body))
+        {
+            return null;
+        }
+
+        return body.ValueKind == JsonValueKind.Object && body.TryGetProperty("watermark", out var w) && w.TryGetInt64(out var ms) && ms > 0
+            ? new MessengerReceipt(psid, isRead, DateTimeOffset.FromUnixTimeMilliseconds(ms))
+            : null;
     }
 }
 

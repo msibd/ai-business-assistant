@@ -3,7 +3,18 @@
 ## Current phase: 5 — AI reply engine (branch `feature/ai-engine`, plan `docs/PHASE-5-AI-ENGINE-PLAN.md`, approved 2026-11-26)
 Roadmap reorganised 2026-11-26 around packages P1 (chatbot), P2 (automation), P3 (owner assistant); see `ROADMAP.md`.
 
-### Super Admin login (Phase 10 part 1, pulled forward by the owner) — not committed
+### Messenger delivery/read receipts (owner request 2026-11-26)
+- Pages are subscribed to `messages, message_echoes, message_deliveries, message_reads` (already-connected Pages must
+  be connected again once to add the two new fields). Webhook ingest stores receipts with key
+  `delivery|read:{page}:{psid}:{watermark}` (dedupe), the processor moves per-conversation watermarks
+  (`customer_delivered_up_to`, `customer_read_up_to`, never backwards). Inbox shows ✓ sent, ✓✓ delivered, highlighted
+  ✓✓ read. Migration `MessengerReceipts`. Also: Facebook Login for Business Page lookup fallback (`8b3df32`), and the
+  architecture test finds the repo root from its source path (works with `--artifacts-path`).
+- Meta fact found: while the Meta app is **unpublished**, Meta delivers only dashboard test webhooks — not even admins'
+  real messages. Real end-to-end Messenger testing needs the app published (privacy policy + data deletion URLs first).
+- Tests: backend 181 (180 + the fixed architecture test), frontend 20/20.
+
+### Super Admin login (Phase 10 part 1, pulled forward by the owner) — committed `4b8bff3`
 - `platform_admin` flag (existing `users.is_platform_admin`) granted/revoked **only** by a server command:
   `dotnet run --project src/backend/MSI.AI.BusinessAssistant.Api -- grant-platform-admin <email>` (requires a verified
   email; audited; resets the security stamp so the user signs in again).

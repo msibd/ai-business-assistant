@@ -84,9 +84,13 @@ public sealed class LayerDependencyTests
         }
     }
 
-    private static string FindRepoRoot()
+    /// <summary>
+    /// Starts from this source file's folder (compile-time path), so it also works when the build output lives
+    /// outside the repository (e.g. <c>--artifacts-path</c> while the API is running and locks bin/).
+    /// </summary>
+    private static string FindRepoRoot([System.Runtime.CompilerServices.CallerFilePath] string sourceFile = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile) is { Length: > 0 } d && Directory.Exists(d) ? d : AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "MSI.AI.BusinessAssistant.slnx")))
         {
             dir = dir.Parent;

@@ -201,6 +201,55 @@ public sealed class InboxTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Delivery_and_read_receipts_show_on_the_reply()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await TestApiFactory.CreateMigratedAsync(postgres, ct);
+        var c = await ClinicWithPageAsync(factory, ct);
+        await PostWebhookAsync(factory, MessengerPayload(PageId, "psid-r", "m_r", "hello", DateTimeOffset.UtcNow.AddMinutes(-1)), ct);
+        await RunJobsAsync(factory, ct);
+        var id = (await ConversationsAsync(c.Owner, c.OrgId, ct))[0].GetProperty("id").GetGuid();
+        await c.Owner.PostJsonAsync($"/api/v1/orgs/{c.OrgId}/conversations/{id}/messages", new { text = "ji, bolun" }, ct);
+
+        async Task<string?> ReplyReceipt()
+        {
+            var messages = await c.Owner.GetFromJsonAsync<JsonElement>($"/api/v1/orgs/{c.OrgId}/conversations/{id}/messages", ct);
+            var reply = messages.EnumerateArray().Single(m => m.GetProperty("direction").GetString() == "outbound");
+            return reply.GetProperty("receipt").ValueKind == JsonValueKind.Null ? null : reply.GetProperty("receipt").GetString();
+        }
+
+        string Receipt(string kind) => JsonSerializer.Serialize(new
+        {
+            @object = "page",
+            entry = new[]
+            {
+                new
+                {
+                    id = PageId, time = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    messaging = new[]
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["sender"] = new { id = "psid-r" },
+                            ["recipient"] = new { id = PageId },
+                            [kind] = new { watermark = DateTimeOffset.UtcNow.AddSeconds(5).ToUnixTimeMilliseconds() },
+                        },
+                    },
+                },
+            },
+        });
+
+        Assert.Null(await ReplyReceipt());
+        await PostWebhookAsync(factory, Receipt("delivery"), ct);
+        await RunJobsAsync(factory, ct);
+        Assert.Equal("delivered", await ReplyReceipt());
+        await PostWebhookAsync(factory, Receipt("read"), ct);
+        await PostWebhookAsync(factory, Receipt("read"), ct); // Meta retry: stored once
+        await RunJobsAsync(factory, ct);
+        Assert.Equal("read", await ReplyReceipt());
+    }
+
+    [Fact]
     public async Task Reply_outside_the_24_hour_window_is_refused()
     {
         var ct = TestContext.Current.CancellationToken;

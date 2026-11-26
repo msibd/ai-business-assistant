@@ -1058,6 +1058,10 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("CustomerDeliveredUpTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("customer_delivered_up_to");
+
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_id");
@@ -1065,6 +1069,10 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CustomerIdentityId")
                         .HasColumnType("uuid")
                         .HasColumnName("customer_identity_id");
+
+                    b.Property<DateTimeOffset?>("CustomerReadUpTo")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("customer_read_up_to");
 
                     b.Property<string>("HandlingMode")
                         .IsRequired()

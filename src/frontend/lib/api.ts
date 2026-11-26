@@ -333,6 +333,8 @@ export type ChatMessage = {
   deliveryStatus: "queued" | "sent" | "failed" | "received";
   errorCode: string | null;
   sentAt: string;
+  /** Messenger receipt for business messages: delivered to / read by the customer. */
+  receipt: "delivered" | "read" | null;
 };
 
 export type Customer = {

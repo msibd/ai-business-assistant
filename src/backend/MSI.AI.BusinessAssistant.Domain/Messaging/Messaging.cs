@@ -188,6 +188,42 @@ public sealed class Conversation : Entity, ITenantOwned
     /// <summary>Why the AI handed over (shown to staff), e.g. medical_question, emergency, customer_asked.</summary>
     public string? HandoffReason { get; private set; }
 
+    /// <summary>
+    /// Messenger receipts as watermarks: every business message sent at or before this moment reached the customer's
+    /// device / was seen. Meta reports receipts this way, so one value per conversation replaces per-message updates.
+    /// </summary>
+    public DateTimeOffset? CustomerDeliveredUpTo { get; private set; }
+
+    public DateTimeOffset? CustomerReadUpTo { get; private set; }
+
+    /// <summary>Moves the delivery watermark forward (receipts can arrive out of order; never move it back).</summary>
+    public void CustomerReceivedUpTo(DateTimeOffset watermark, DateTimeOffset now)
+    {
+        if (CustomerDeliveredUpTo is null || watermark > CustomerDeliveredUpTo)
+        {
+            CustomerDeliveredUpTo = watermark;
+            UpdatedAt = now;
+        }
+    }
+
+    /// <summary>Moves the read watermark forward; anything read was also delivered.</summary>
+    public void CustomerReadUpToMoment(DateTimeOffset watermark, DateTimeOffset now)
+    {
+        if (CustomerReadUpTo is null || watermark > CustomerReadUpTo)
+        {
+            CustomerReadUpTo = watermark;
+            UpdatedAt = now;
+        }
+
+        CustomerReceivedUpTo(watermark, now);
+    }
+
+    /// <summary>"read", "delivered" or null for a business message sent at <paramref name="sentAt"/>.</summary>
+    public string? ReceiptFor(DateTimeOffset sentAt) =>
+        CustomerReadUpTo is { } read && sentAt <= read ? "read"
+        : CustomerDeliveredUpTo is { } delivered && sentAt <= delivered ? "delivered"
+        : null;
+
     public Guid? AssignedMemberId { get; private set; }
     public DateTimeOffset LastMessageAt { get; private set; }
     public DateTimeOffset? LastCustomerMessageAt { get; private set; }

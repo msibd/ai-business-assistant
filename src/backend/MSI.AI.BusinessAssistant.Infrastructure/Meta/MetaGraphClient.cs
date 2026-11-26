@@ -114,7 +114,7 @@ internal sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> opt
     {
         EnsureConfigured();
         using var response = await http.PostAsync(Url($"{pageId}/subscribed_apps",
-            ("subscribed_fields", "messages,message_echoes"), ("access_token", pageToken)), null, cancellationToken);
+            ("subscribed_fields", "messages,message_echoes,message_deliveries,message_reads"), ("access_token", pageToken)), null, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
