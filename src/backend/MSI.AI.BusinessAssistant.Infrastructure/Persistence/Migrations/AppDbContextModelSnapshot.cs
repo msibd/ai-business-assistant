@@ -1521,6 +1521,18 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("VerificationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasDefaultValue("unverified")
+                        .HasColumnName("verification_status");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1545,6 +1557,8 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_organizations_slug", "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) BETWEEN 3 AND 50");
 
                             t.HasCheckConstraint("ck_organizations_status", "status IN ('active', 'suspended', 'pending_deletion')");
+
+                            t.HasCheckConstraint("ck_organizations_verification_status", "verification_status IN ('unverified', 'submitted', 'verified', 'rejected')");
                         });
                 });
 

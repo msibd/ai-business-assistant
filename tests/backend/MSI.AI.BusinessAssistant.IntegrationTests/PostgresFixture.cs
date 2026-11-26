@@ -31,6 +31,13 @@ public sealed class PostgresFixture : IAsyncLifetime
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString()) { Database = name }.ConnectionString;
+        // Test classes run in parallel on a small machine (4 cores shared with Docker): connection opens can take
+        // longer than Npgsql's 15 s default under load. Allow more time in tests only; production keeps its defaults.
+        return new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
+        {
+            Database = name,
+            Timeout = 60,
+            CommandTimeout = 60,
+        }.ConnectionString;
     }
 }

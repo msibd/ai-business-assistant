@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, parseProblem } from "@/lib/api";
-import { safeNextPath } from "@/lib/auth";
+import { homePathFor, safeNextPath } from "@/lib/auth";
 import { numberOrNull, splitList } from "@/lib/clinic";
 import { addDays, describeError, format, formatMoment, formatMoney, formatNumber, messagesFor, todayIn } from "@/lib/i18n";
 import { bn, en } from "@/lib/i18n/messages";
@@ -122,6 +122,12 @@ describe("inbox helpers", () => {
     expect(describeError(messagesFor("en"), new ApiError(409, { code: "page_connected_elsewhere" }))).toBe(
       en.inbox.errors.page_connected_elsewhere,
     );
+  });
+
+  it("sends a platform admin without a clinic to /admin, others to onboarding", () => {
+    const me = { id: "u", email: "a@b.c", fullName: "A", locale: "bn" as const, twoFactorEnabled: true, memberships: [] };
+    expect(homePathFor({ ...me, isPlatformAdmin: true })).toBe("/admin");
+    expect(homePathFor({ ...me, isPlatformAdmin: false })).toBe("/onboarding");
   });
 
   it("maps the AI error code and every handoff reason has a label", () => {

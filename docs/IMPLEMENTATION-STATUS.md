@@ -3,7 +3,21 @@
 ## Current phase: 5 — AI reply engine (branch `feature/ai-engine`, plan `docs/PHASE-5-AI-ENGINE-PLAN.md`, approved 2026-11-26)
 Roadmap reorganised 2026-11-26 around packages P1 (chatbot), P2 (automation), P3 (owner assistant); see `ROADMAP.md`.
 
-### Slice 5.3 result (AI settings UI + test console) — not committed
+### Super Admin login (Phase 10 part 1, pulled forward by the owner) — not committed
+- `platform_admin` flag (existing `users.is_platform_admin`) granted/revoked **only** by a server command:
+  `dotnet run --project src/backend/MSI.AI.BusinessAssistant.Api -- grant-platform-admin <email>` (requires a verified
+  email; audited; resets the security stamp so the user signs in again).
+- `/api/v1/admin/*` (stats, organizations with owner + verification status + search/filter, organization detail,
+  clients → their businesses): platform admin **and** 2FA required, checked from the database on every request;
+  others get 404. Summaries only — no patient data or message text. Viewing a business is audited.
+- `organizations.verification_status` (unverified/submitted/verified/rejected) + `verified_at`; migration
+  `OrganizationVerification` applied to dev DB. Submit/approve/reject flow and enforcement come next (ROADMAP).
+- Frontend `/admin` (stats, businesses tab, clients tab, detail page), "Platform admin" link in the sidebar,
+  platform admins without a clinic land on `/admin`.
+- Test infra: test connection strings allow 60 s (4-core machine shared with Docker timed out at 15 s).
+- Tests: backend 177/177, frontend 20/20, typecheck, lint.
+
+### Slice 5.3 result (AI settings UI + test console) — committed `1aa96b2`
 - Backend: pipeline split into `AiReplyEngine` (shared) and `AiReplyJob` (Messenger); `POST /ai/test` (Admin) runs the
   same engine for the owner with `AiRunContext.ForTest`: tools that change data dry-run (`TEST01` booking preview, no
   customer edits, nothing sent), separate monthly test limit, runs marked `is_test`.

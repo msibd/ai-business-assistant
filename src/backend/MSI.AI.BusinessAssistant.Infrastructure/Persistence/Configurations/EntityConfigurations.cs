@@ -62,7 +62,10 @@ internal sealed class OrganizationConfig : IEntityTypeConfiguration<Organization
             t.HasCheckConstraint("ck_organizations_status", EnumText.CheckIn<OrganizationStatus>("status"));
             t.HasCheckConstraint("ck_organizations_retention", "message_retention_days BETWEEN 30 AND 3650");
             t.HasCheckConstraint("ck_organizations_locale", "locale IN ('bn', 'en')");
+            t.HasCheckConstraint("ck_organizations_verification_status", EnumText.CheckIn<VerificationStatus>("verification_status"));
         });
+        e.Property(x => x.VerificationStatus).AsSnakeText().HasDefaultValue(VerificationStatus.Unverified)
+            .HasSentinel((VerificationStatus)(-1)); // the enum's zero value is a real value; always insert it
         e.HasKey(x => x.Id);
         e.Property(x => x.Name).IsRequired().HasMaxLength(Organization.NameMaxLength);
         e.Property(x => x.Slug).IsRequired().HasMaxLength(Organization.SlugMaxLength);

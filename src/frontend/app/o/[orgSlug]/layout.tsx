@@ -118,6 +118,12 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
       </ul>
 
       <div className="mt-auto grid gap-1 border-t pt-4 text-sm">
+        {me.isPlatformAdmin && (
+          <Link href="/admin" className="flex items-center gap-3 rounded-lg px-3 py-2 font-medium text-primary hover:bg-muted">
+            <ShieldCheck className="size-4" aria-hidden />
+            {t.admin.link}
+          </Link>
+        )}
         <Link href="/account/security" className="flex items-center gap-3 rounded-lg px-3 py-2 text-foreground/80 hover:bg-muted">
           <ShieldCheck className="size-4" aria-hidden />
           {t.shell.security}

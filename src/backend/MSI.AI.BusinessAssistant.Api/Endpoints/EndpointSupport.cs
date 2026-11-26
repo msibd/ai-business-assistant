@@ -86,6 +86,35 @@ internal static class EndpointFilters
         });
 
     /// <summary>
+    /// Platform super admin only, and only with two-step sign-in on (checked on every request, from the database,
+    /// so revoking the flag or turning 2FA off takes effect immediately).
+    /// </summary>
+    public static TBuilder RequirePlatformAdmin<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.AddEndpointFilter(async (context, next) =>
+        {
+            var http = context.HttpContext;
+            var userId = http.RequestServices.GetRequiredService<Application.Abstractions.ICurrentUser>().UserId;
+            var user = userId is { } id
+                ? await http.RequestServices.GetRequiredService<Application.Abstractions.IIdentityService>().FindByIdAsync(id, http.RequestAborted)
+                : null;
+            if (user is not { IsPlatformAdmin: true })
+            {
+                // 404, not 403: the admin area does not reveal that it exists to other accounts.
+                return TypedResults.NotFound();
+            }
+
+            if (!user.TwoFactorEnabled)
+            {
+                return TypedResults.Problem(title: "Turn on two-step sign-in to use the platform admin area.",
+                    statusCode: StatusCodes.Status403Forbidden,
+                    extensions: new Dictionary<string, object?> { ["code"] = "two_factor_required" });
+            }
+
+            return await next(context);
+        });
+
+    /// <summary>
     /// CSRF protection for cookie-authenticated JSON APIs: state-changing requests must carry the
     /// antiforgery token (header X-XSRF-TOKEN) obtained from GET /api/v1/auth/antiforgery.
     /// </summary>

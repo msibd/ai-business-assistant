@@ -95,7 +95,8 @@ public interface ICurrentUser
 }
 
 public sealed record UserIdentity(
-    Guid Id, string Email, string FullName, bool EmailConfirmed, string Locale, bool TwoFactorEnabled = false);
+    Guid Id, string Email, string FullName, bool EmailConfirmed, string Locale, bool TwoFactorEnabled = false,
+    bool IsPlatformAdmin = false);
 
 public enum PasswordCheckResult
 {

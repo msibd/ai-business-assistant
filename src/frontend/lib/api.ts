@@ -108,6 +108,7 @@ export type Me = {
   locale: "bn" | "en";
   twoFactorEnabled: boolean;
   memberships: Membership[];
+  isPlatformAdmin: boolean;
 };
 
 export type Organization = {
@@ -413,6 +414,54 @@ export const aiApi = {
   saveAgent: (orgId: string, settings: AiAgentSettings) => request<AiAgent>("PUT", `${orgPath(orgId)}/ai/agent`, settings),
   usage: (orgId: string) => request<AiUsage>("GET", `${orgPath(orgId)}/ai/usage`),
   test: (orgId: string, messages: AiTestLine[]) => request<AiTestResult>("POST", `${orgPath(orgId)}/ai/test`, { messages }),
+};
+
+// ----- Platform super admin (summaries only; no patient data) -----
+
+export type VerificationStatus = "unverified" | "submitted" | "verified" | "rejected";
+export type PlatformOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  industry: string;
+  status: string;
+  verificationStatus: VerificationStatus;
+  createdAt: string;
+  ownerName: string | null;
+  ownerEmail: string | null;
+  members: number;
+  connectedPages: number;
+  aiEnabled: boolean;
+  aiRepliesThisMonth: number;
+};
+export type PlatformOrganizationDetail = {
+  organization: PlatformOrganization;
+  team: { fullName: string; email: string; role: Role; status: string }[];
+  pages: { name: string; status: string; connectedAt: string }[];
+  aiTestMessagesThisMonth: number;
+  aiCostUsdThisMonth: number;
+  conversations: number;
+  appointments: number;
+};
+export type PlatformClient = {
+  userId: string;
+  fullName: string;
+  email: string;
+  organizations: { id: string; name: string; role: Role; verificationStatus: VerificationStatus }[];
+};
+export type PlatformStats = { organizations: number; verified: number; unverified: number; submitted: number; rejected: number; users: number };
+
+export const adminApi = {
+  stats: () => request<PlatformStats>("GET", "/api/v1/admin/stats"),
+  organizations: (search: string, verification: VerificationStatus | "") => {
+    const q = new URLSearchParams();
+    if (search.trim()) q.set("search", search.trim());
+    if (verification) q.set("verification", verification);
+    return request<PlatformOrganization[]>("GET", `/api/v1/admin/organizations?${q}`);
+  },
+  organization: (id: string) => request<PlatformOrganizationDetail>("GET", `/api/v1/admin/organizations/${id}`),
+  clients: (search: string) =>
+    request<PlatformClient[]>("GET", `/api/v1/admin/clients${search.trim() ? `?search=${encodeURIComponent(search.trim())}` : ""}`),
 };
 
 // ---------- Endpoints ----------

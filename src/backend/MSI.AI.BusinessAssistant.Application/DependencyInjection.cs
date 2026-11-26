@@ -68,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IJobHandler, Features.AiAgents.AiReplyJob>();
         services.AddScoped<Features.AiAgents.AiReplyEngine>();
         services.AddScoped<Features.AiAgents.AiTestHandler>();
+        services.AddScoped<Features.Platform.PlatformAdminHandlers>();
         services.AddScoped<MessengerWebhookIngest>();
         services.AddScoped<IJobHandler, MessengerEventProcessor>();
 

@@ -17,6 +17,18 @@ public enum OrganizationStatus
     PendingDeletion,
 }
 
+/// <summary>
+/// Platform check that the business is real (ROADMAP "Client verification"). Until verified, a business can set up
+/// and test, but cannot connect a Facebook Page or get live AI replies (enforcement arrives with the review flow).
+/// </summary>
+public enum VerificationStatus
+{
+    Unverified,
+    Submitted,
+    Verified,
+    Rejected,
+}
+
 /// <summary>A business using the platform. Its Id is the tenant id.</summary>
 public sealed class Organization : Entity
 {
@@ -36,6 +48,8 @@ public sealed class Organization : Entity
     public string Locale { get; private set; } = "bn";
     public OrganizationStatus Status { get; private set; } = OrganizationStatus.Active;
     public int MessageRetentionDays { get; private set; } = 365;
+    public VerificationStatus VerificationStatus { get; private set; } = VerificationStatus.Unverified;
+    public DateTimeOffset? VerifiedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public static Organization Create(string name, string slug, Industry industry, string timezone, string locale,

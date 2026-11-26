@@ -53,7 +53,12 @@ public sealed class LayerDependencyTests
         // IgnoreQueryFilters is allowed only where rows are restricted by the current user id
         // (membership resolution, /me). Add platform-admin features here when they exist, and audit them.
         // ChannelHandlers / MessengerEventProcessor: a Page id must map to exactly one business across tenants.
-        var allowed = new[] { "TenantAccess", "GetMeHandler", "AcceptInvitationHandler", "ChannelHandlers", "MessengerEventProcessor" };
+        // PlatformAdminHandlers: super admin summaries across businesses (endpoint requires platform admin + 2FA).
+        var allowed = new[]
+        {
+            "TenantAccess", "GetMeHandler", "AcceptInvitationHandler", "ChannelHandlers", "MessengerEventProcessor",
+            "PlatformAdminHandlers",
+        };
         var sourceRoot = FindRepoRoot();
         var offenders = Directory.EnumerateFiles(Path.Combine(sourceRoot, "src", "backend"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))

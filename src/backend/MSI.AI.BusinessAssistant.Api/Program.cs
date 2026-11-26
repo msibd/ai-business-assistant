@@ -113,6 +113,13 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+// Server-only maintenance command (not reachable over HTTP): grant/revoke the platform super admin flag.
+if (MSI.AI.BusinessAssistant.Infrastructure.Identity.PlatformAdminCommand.Matches(args))
+{
+    Environment.ExitCode = await MSI.AI.BusinessAssistant.Infrastructure.Identity.PlatformAdminCommand.RunAsync(app.Services, args, Console.Out);
+    return;
+}
+
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -140,6 +147,7 @@ api.MapOrganizationEndpoints();
 api.MapHealthcareEndpoints();
 api.MapMessagingEndpoints();
 api.MapAiEndpoints();
+api.MapPlatformAdminEndpoints();
 app.MapMetaWebhooks();
 app.MapHub<InboxHub>(InboxHub.Path);
 

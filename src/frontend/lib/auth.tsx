@@ -65,7 +65,8 @@ export function useAuth(): AuthState {
 
 /** Where a signed-in user should land: their first clinic, or onboarding. */
 export function homePathFor(me: Me): string {
-  return me.memberships.length > 0 ? `/o/${me.memberships[0].slug}` : "/onboarding";
+  if (me.memberships.length > 0) return `/o/${me.memberships[0].slug}`;
+  return me.isPlatformAdmin ? "/admin" : "/onboarding";
 }
 
 /** Only allows relative in-app paths for ?next= (prevents open redirects to other sites). */

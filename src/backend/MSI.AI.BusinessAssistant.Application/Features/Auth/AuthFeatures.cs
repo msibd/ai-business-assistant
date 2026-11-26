@@ -264,7 +264,7 @@ public sealed class ResetPasswordHandler(IIdentityService identity, AuditTrail a
 public sealed record MembershipDto(Guid OrganizationId, string Name, string Slug, string Role, Guid MemberId);
 
 public sealed record MeResponse(Guid Id, string Email, string FullName, string Locale, bool TwoFactorEnabled,
-    IReadOnlyList<MembershipDto> Memberships);
+    IReadOnlyList<MembershipDto> Memberships, bool IsPlatformAdmin = false);
 
 /// <summary>
 /// The signed-in user and their organizations. This query is deliberately cross-tenant, so it bypasses
@@ -287,6 +287,7 @@ public sealed class GetMeHandler(IIdentityService identity, IAppDbContext db, IC
             .ToListAsync(ct);
 
         return new MeResponse(user.Id, user.Email, user.FullName, user.Locale, user.TwoFactorEnabled,
-            [.. memberships.Select(m => new MembershipDto(m.Id, m.Name, m.Slug, m.Role.ToString().ToLowerInvariant(), m.MemberId))]);
+            [.. memberships.Select(m => new MembershipDto(m.Id, m.Name, m.Slug, m.Role.ToString().ToLowerInvariant(), m.MemberId))],
+            user.IsPlatformAdmin);
     }
 }

@@ -199,7 +199,8 @@ internal sealed class IdentityService(
 
     private static UserIdentity? Map(ApplicationUser? user) => user is null
         ? null
-        : new UserIdentity(user.Id, user.Email!, user.FullName, user.EmailConfirmed, user.Locale, user.TwoFactorEnabled);
+        : new UserIdentity(user.Id, user.Email!, user.FullName, user.EmailConfirmed, user.Locale, user.TwoFactorEnabled,
+            user.IsPlatformAdmin);
 
     private static string Encode(string token) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
 
