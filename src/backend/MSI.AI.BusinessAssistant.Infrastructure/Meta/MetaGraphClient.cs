@@ -47,17 +47,68 @@ internal sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> opt
         return json.GetProperty("access_token").GetString() ?? throw new HttpRequestException("No access token returned.");
     }
 
+    /// <summary>
+    /// The Pages the user granted. First the classic <c>me/accounts</c>; when that is empty — common with Facebook
+    /// Login for Business, where the person picks specific Pages (often Pages managed through a Business portfolio) —
+    /// the granted Page ids are read from the token's granular scopes and each Page is fetched directly.
+    /// </summary>
     public async Task<IReadOnlyList<FacebookPageInfo>> GetPagesAsync(string userToken, CancellationToken cancellationToken)
     {
         EnsureConfigured();
-        var json = await GetJsonAsync(Url("me/accounts", ("fields", "id,name,access_token,tasks"), ("limit", "100"),
+        var json = await GetJsonAsync(Url("me/accounts", ("fields", PageFields), ("limit", "100"),
             ("access_token", userToken)), cancellationToken);
-        return [.. json.GetProperty("data").EnumerateArray().Select(p => new FacebookPageInfo(
-            p.GetProperty("id").GetString()!,
-            p.GetProperty("name").GetString() ?? "",
-            p.GetProperty("access_token").GetString()!,
-            p.TryGetProperty("tasks", out var tasks) ? [.. tasks.EnumerateArray().Select(t => t.GetString()!)] : []))];
+        var pages = json.GetProperty("data").EnumerateArray().Select(ToPage).Where(p => p is not null).Select(p => p!).ToList();
+        if (pages.Count > 0)
+        {
+            return pages;
+        }
+
+        foreach (var pageId in await GrantedPageIdsAsync(userToken, cancellationToken))
+        {
+            using var response = await http.GetAsync(Url(pageId, ("fields", PageFields), ("access_token", userToken)), cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                continue; // granted but not readable with this token (e.g. no task on the Page): skip it
+            }
+
+            if (ToPage(await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)) is { } page)
+            {
+                pages.Add(page);
+            }
+        }
+
+        return pages;
     }
+
+    private const string PageFields = "id,name,access_token,tasks";
+
+    /// <summary>Page ids listed under the token's granular scopes (pages_show_list / pages_messaging / pages_manage_metadata).</summary>
+    private async Task<IReadOnlyList<string>> GrantedPageIdsAsync(string userToken, CancellationToken ct)
+    {
+        var debug = await GetJsonAsync(Url("debug_token", ("input_token", userToken), ("access_token", $"{O.AppId}|{O.AppSecret}")), ct);
+        if (!debug.TryGetProperty("data", out var data) || !data.TryGetProperty("granular_scopes", out var scopes))
+        {
+            return [];
+        }
+
+        string[] pageScopes = ["pages_show_list", "pages_messaging", "pages_manage_metadata"];
+        return [.. scopes.EnumerateArray()
+            .Where(s => s.TryGetProperty("scope", out var name) && pageScopes.Contains(name.GetString()))
+            .SelectMany(s => s.TryGetProperty("target_ids", out var ids) ? ids.EnumerateArray().Select(i => i.GetString()!) : [])
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.Ordinal)
+            .Take(100)];
+    }
+
+    /// <summary>A Page row with its Page access token; null when the token is missing (the user cannot manage it).</summary>
+    private static FacebookPageInfo? ToPage(JsonElement p) =>
+        p.TryGetProperty("access_token", out var token) && token.GetString() is { Length: > 0 } t
+            ? new FacebookPageInfo(
+                p.GetProperty("id").GetString()!,
+                p.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                t,
+                p.TryGetProperty("tasks", out var tasks) ? [.. tasks.EnumerateArray().Select(x => x.GetString()!)] : [])
+            : null;
 
     public async Task SubscribeAppAsync(string pageId, string pageToken, CancellationToken cancellationToken)
     {
