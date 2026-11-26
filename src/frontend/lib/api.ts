@@ -62,8 +62,14 @@ export function resetCsrfToken(): void {
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
-async function request<T>(method: Method, path: string, body?: unknown, retried = false): Promise<T> {
-  const headers: Record<string, string> = {};
+async function request<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+  retried = false,
+  extraHeaders: Record<string, string> = {},
+): Promise<T> {
+  const headers: Record<string, string> = { ...extraHeaders };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["X-XSRF-TOKEN"] = await getCsrfToken();
 
@@ -79,7 +85,7 @@ async function request<T>(method: Method, path: string, body?: unknown, retried 
     // A stale CSRF token (e.g. after the session changed in another tab): refresh once and retry.
     if (problem.code === "antiforgery_failed" && !retried) {
       resetCsrfToken();
-      return request<T>(method, path, body, true);
+      return request<T>(method, path, body, true, extraHeaders);
     }
     throw new ApiError(response.status, problem);
   }
@@ -93,7 +99,7 @@ async function request<T>(method: Method, path: string, body?: unknown, retried 
 
 export type Role = "owner" | "admin" | "agent" | "viewer";
 
-export type Membership = { organizationId: string; name: string; slug: string; role: Role };
+export type Membership = { organizationId: string; name: string; slug: string; role: Role; memberId: string };
 
 export type Me = {
   id: string;
@@ -288,6 +294,84 @@ export const clinicApi = {
     request<Appointment>("POST", `${appointments(orgId)}/${id}/cancel`, { reason }),
   reschedule: (orgId: string, id: string, sessionId: string) =>
     request<Appointment>("POST", `${appointments(orgId)}/${id}/reschedule`, { sessionId }),
+};
+
+// ----- Channels and inbox -----
+
+export type ChannelStatus = "active" | "token_invalid" | "disconnected";
+export type Channel = { id: string; provider: "facebook_page"; externalId: string; name: string; status: ChannelStatus; connectedAt: string };
+export type AvailablePage = { id: string; name: string; canMessage: boolean; state: "available" | "connected_here" | "connected_elsewhere" };
+
+export type ConversationFilter = "open" | "closed" | "unread";
+export type Conversation = {
+  id: string;
+  customerId: string;
+  customerName: string;
+  channelId: string;
+  channelName: string;
+  status: "open" | "closed";
+  handlingMode: string;
+  assignedMemberId: string | null;
+  assignedName: string | null;
+  lastMessagePreview: string | null;
+  lastMessageAt: string;
+  unreadCount: number;
+  canReply: boolean;
+  replyWindowEndsAt: string | null;
+};
+
+export type MessageAttachment = { type: string; url: string | null };
+export type ChatMessage = {
+  id: string;
+  direction: "inbound" | "outbound";
+  senderType: "customer" | "ai" | "agent" | "page";
+  senderName: string | null;
+  text: string | null;
+  attachments: MessageAttachment[];
+  deliveryStatus: "queued" | "sent" | "failed" | "received";
+  errorCode: string | null;
+  sentAt: string;
+};
+
+export type Customer = {
+  id: string;
+  displayName: string;
+  phone: string | null;
+  notes: string | null;
+  tags: string[];
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+export type CustomerInput = { displayName: string; phone: string | null; notes: string | null; tags: string[] };
+
+const orgPath = (orgId: string) => `/api/v1/orgs/${orgId}`;
+
+export const inboxApi = {
+  channels: (orgId: string) => request<Channel[]>("GET", `${orgPath(orgId)}/channels`),
+  availablePages: (orgId: string, userAccessToken: string) =>
+    request<AvailablePage[]>("POST", `${orgPath(orgId)}/channels/facebook/available-pages`, { userAccessToken }),
+  connectPages: (orgId: string, userAccessToken: string, pageIds: string[]) =>
+    request<Channel[]>("POST", `${orgPath(orgId)}/channels/facebook/connect`, { userAccessToken, pageIds }),
+  disconnect: (orgId: string, channelId: string) => request<void>("DELETE", `${orgPath(orgId)}/channels/${channelId}`),
+
+  conversations: (orgId: string, filter: ConversationFilter, mine: boolean, before?: string) => {
+    const q = new URLSearchParams({ status: filter });
+    if (mine) q.set("mine", "true");
+    if (before) q.set("before", before);
+    return request<Conversation[]>("GET", `${orgPath(orgId)}/conversations?${q}`);
+  },
+  conversation: (orgId: string, id: string) => request<Conversation>("GET", `${orgPath(orgId)}/conversations/${id}`),
+  messages: (orgId: string, id: string) => request<ChatMessage[]>("GET", `${orgPath(orgId)}/conversations/${id}/messages`),
+  reply: (orgId: string, id: string, text: string, idempotencyKey: string) =>
+    request<ChatMessage>("POST", `${orgPath(orgId)}/conversations/${id}/messages`, { text }, false, { "Idempotency-Key": idempotencyKey }),
+  markRead: (orgId: string, id: string) => request<void>("POST", `${orgPath(orgId)}/conversations/${id}/read`),
+  assign: (orgId: string, id: string, memberId: string | null) =>
+    request<Conversation>("POST", `${orgPath(orgId)}/conversations/${id}/assign`, { memberId }),
+  setOpen: (orgId: string, id: string, open: boolean) =>
+    request<Conversation>("POST", `${orgPath(orgId)}/conversations/${id}/${open ? "reopen" : "close"}`),
+
+  customer: (orgId: string, id: string) => request<Customer>("GET", `${orgPath(orgId)}/customers/${id}`),
+  updateCustomer: (orgId: string, id: string, input: CustomerInput) => request<Customer>("PUT", `${orgPath(orgId)}/customers/${id}`, input),
 };
 
 // ---------- Endpoints ----------

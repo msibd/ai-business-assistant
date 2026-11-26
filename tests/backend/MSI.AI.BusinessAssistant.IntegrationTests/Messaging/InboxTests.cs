@@ -142,6 +142,19 @@ public sealed class InboxTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Message_still_arrives_when_the_name_lookup_fails()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await TestApiFactory.CreateMigratedAsync(postgres, ct);
+        var c = await ClinicWithPageAsync(factory, ct);
+        await PostWebhookAsync(factory, MessengerPayload(PageId, "psid-timeout", "m_t", "hello", DateTimeOffset.UtcNow), ct);
+        await RunJobsAsync(factory, ct);
+
+        var conversation = Assert.Single(await ConversationsAsync(c.Owner, c.OrgId, ct));
+        Assert.Equal("hello", conversation.GetProperty("lastMessagePreview").GetString());
+    }
+
+    [Fact]
     public async Task Echo_of_a_message_sent_from_meta_inbox_is_recorded_as_page_message()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -45,6 +45,7 @@ public sealed class OrganizationTests(PostgresFixture postgres)
         Assert.Equal(orgId, membership.GetProperty("organizationId").GetGuid());
         Assert.Equal("owner", membership.GetProperty("role").GetString());
         Assert.Equal("smile-dental-care", membership.GetProperty("slug").GetString());
+        Assert.NotEqual(Guid.Empty, membership.GetProperty("memberId").GetGuid()); // the inbox uses it for "assign to me"
 
         var org = await client.GetFromJsonAsync<JsonElement>($"/api/v1/orgs/{orgId}", ct);
         Assert.Equal("healthcare", org.GetProperty("industry").GetString());

@@ -27,7 +27,7 @@ export function describeError(t: Messages, error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 429) return t.errors.rate_limited;
     const known = error.code
-      ? ((t.errors as Record<string, string>)[error.code] ?? (t.clinic.errors as Record<string, string>)[error.code])
+      ? ((t.errors as Record<string, string>)[error.code] ?? ((t.clinic.errors as Record<string, string>)[error.code] ?? (t.inbox.errors as Record<string, string>)[error.code]))
       : undefined;
     if (known) return known;
     if (error.status === 403) return t.errors.forbidden;
@@ -67,6 +67,19 @@ export function formatTime(locale: Locale, hhmm: string): string {
     minute: "2-digit",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
+}
+
+/**
+ * A moment (ISO timestamp) for chat lists: the time if it is today, otherwise day + time. Shown in the browser's
+ * time zone, which is the clinic's in practice.
+ */
+export function formatMoment(locale: Locale, iso: string, now: Date = new Date()): string {
+  const at = new Date(iso);
+  const tag = locale === "bn" ? "bn-BD" : "en-GB";
+  const sameDay = at.toDateString() === now.toDateString();
+  return new Intl.DateTimeFormat(tag, sameDay
+    ? { hour: "numeric", minute: "2-digit" }
+    : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
 /** Calendar arithmetic on yyyy-mm-dd strings (no time zone involved). */

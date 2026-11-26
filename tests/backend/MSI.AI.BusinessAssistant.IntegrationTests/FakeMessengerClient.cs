@@ -48,6 +48,9 @@ public sealed class FakeMessengerClient : IMessengerClient
         return Task.FromResult(new SendResult($"m_sent_{Guid.NewGuid():N}", SendFailure.None, null));
     }
 
+    /// <summary>"psid-timeout" simulates Graph timing out (HttpClient throws TaskCanceledException).</summary>
     public Task<string?> GetUserNameAsync(string psid, string pageToken, CancellationToken cancellationToken) =>
-        Task.FromResult<string?>($"Patient {psid}");
+        psid == "psid-timeout"
+            ? throw new TaskCanceledException("Graph timed out")
+            : Task.FromResult<string?>($"Patient {psid}");
 }

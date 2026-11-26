@@ -209,9 +209,13 @@ public sealed class MessengerEventProcessor(
             var token = tokens.Unprotect(channel.AccessTokenCiphertext, channel.TokenKeyVersion);
             return await messenger.GetUserNameAsync(psid, token, ct);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (ex is HttpRequestException or System.Security.Cryptography.CryptographicException
+                                       or InvalidOperationException
+                                       || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
-            return null; // the name is a nicety; never block the message on it
+            // The name is a nicety; never block the patient's message on it (Graph down or slow, token unreadable
+            // after a key problem). A broken token still surfaces when an agent replies (channel marked for reconnect).
+            return null;
         }
     }
 }

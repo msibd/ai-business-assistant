@@ -93,7 +93,8 @@ var allowedOrigins = config.GetSection("Cors:AllowedOrigins").Get<string[]>() ??
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(allowedOrigins)
     .AllowCredentials()
-    .WithHeaders("Content-Type", "X-XSRF-TOKEN")
+    // Idempotency-Key: inbox replies. X-Requested-With / X-SignalR-User-Agent: the SignalR client's negotiate call.
+    .WithHeaders("Content-Type", "X-XSRF-TOKEN", "Idempotency-Key", "X-Requested-With", "X-SignalR-User-Agent")
     .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")));
 
 var authPermitPerMinute = config.GetValue("RateLimiting:AuthPermitPerMinute", 10);

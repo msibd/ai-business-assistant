@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError, parseProblem } from "@/lib/api";
 import { safeNextPath } from "@/lib/auth";
 import { numberOrNull, splitList } from "@/lib/clinic";
-import { addDays, describeError, format, formatMoney, formatNumber, messagesFor, todayIn } from "@/lib/i18n";
+import { addDays, describeError, format, formatMoment, formatMoney, formatNumber, messagesFor, todayIn } from "@/lib/i18n";
 import { bn, en } from "@/lib/i18n/messages";
 import { hasRole } from "@/lib/org";
 
@@ -112,5 +112,23 @@ describe("messages", () => {
 
   it("format replaces placeholders", () => {
     expect(format("{name} becomes owner", { name: "Rahim" })).toBe("Rahim becomes owner");
+  });
+});
+
+describe("inbox helpers", () => {
+  it("maps inbox error codes to localized messages", () => {
+    const t = messagesFor("bn");
+    expect(describeError(t, new ApiError(409, { code: "reply_window_closed" }))).toBe(bn.inbox.errors.reply_window_closed);
+    expect(describeError(messagesFor("en"), new ApiError(409, { code: "page_connected_elsewhere" }))).toBe(
+      en.inbox.errors.page_connected_elsewhere,
+    );
+  });
+
+  it("formatMoment shows only the time for today and adds the day otherwise", () => {
+    const now = new Date(2026, 10, 25, 18, 0);
+    const today = formatMoment("en", new Date(2026, 10, 25, 9, 5).toISOString(), now);
+    const earlier = formatMoment("en", new Date(2026, 10, 20, 9, 5).toISOString(), now);
+    expect(today).not.toMatch(/Nov/);
+    expect(earlier).toMatch(/20 Nov/);
   });
 });

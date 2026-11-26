@@ -3,7 +3,20 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
-import { ChevronsUpDown, House, ListOrdered, LogOut, Menu, Settings, ShieldCheck, Stethoscope, Users, X } from "lucide-react";
+import {
+  ChevronsUpDown,
+  House,
+  Link2,
+  ListOrdered,
+  LogOut,
+  Menu,
+  MessagesSquare,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+  Users,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,10 +54,13 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
   }
 
   const base = `/o/${org.slug}`;
+  const fullBleed = pathname.startsWith(`${base}/inbox`);
   const nav = [
     { href: base, label: t.shell.home, icon: House, show: true },
+    { href: `${base}/inbox`, label: t.inbox.nav.inbox, icon: MessagesSquare, show: true },
     { href: `${base}/queue`, label: t.clinic.nav.queue, icon: ListOrdered, show: true },
     { href: `${base}/clinic`, label: t.clinic.nav.setup, icon: Stethoscope, show: hasRole(org.role, "admin") },
+    { href: `${base}/channels`, label: t.inbox.nav.channels, icon: Link2, show: hasRole(org.role, "admin") },
     { href: `${base}/team`, label: t.shell.team, icon: Users, show: hasRole(org.role, "admin") },
     { href: `${base}/settings`, label: t.shell.settings, icon: Settings, show: true },
   ].filter((item) => item.show);
@@ -134,9 +150,14 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
           </Button>
         </header>
         <aside className={cn("border-r bg-card lg:block lg:min-h-dvh", menuOpen ? "block" : "hidden")}>{sidebar}</aside>
-        <main className="px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
-          <div className="mx-auto max-w-4xl">{children}</div>
-        </main>
+        {fullBleed ? (
+          // The inbox is a working surface: it uses the whole width and height instead of a reading column.
+          <main className="sm:p-4">{children}</main>
+        ) : (
+          <main className="px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
+            <div className="mx-auto max-w-4xl">{children}</div>
+          </main>
+        )}
       </div>
     </OrgContext.Provider>
   );

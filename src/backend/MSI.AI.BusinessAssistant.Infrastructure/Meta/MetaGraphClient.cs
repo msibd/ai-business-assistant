@@ -79,8 +79,22 @@ internal sealed class MetaGraphClient(HttpClient http, IOptions<MetaOptions> opt
     {
         EnsureConfigured();
         var body = new { recipient = new { id = recipientPsid }, messaging_type = "RESPONSE", message = new { text } };
-        using var response = await http.PostAsJsonAsync(Url($"{pageId}/messages", ("access_token", pageToken)), body, cancellationToken);
-        var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        HttpResponseMessage response;
+        JsonElement json;
+        try
+        {
+            response = await http.PostAsJsonAsync(Url($"{pageId}/messages", ("access_token", pageToken)), body, cancellationToken);
+            json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+                                       || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            // Network failure, timeout or a non-JSON answer: report it as a failed send (the message is kept as
+            // failed and the agent can retry) instead of throwing and leaving the message stuck as queued.
+            return new SendResult(null, SendFailure.Other, "graph_unreachable");
+        }
+
+        using var _ = response;
         if (response.IsSuccessStatusCode && json.TryGetProperty("message_id", out var id))
         {
             return new SendResult(id.GetString(), SendFailure.None, null);

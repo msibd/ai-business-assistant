@@ -1,6 +1,22 @@
 # Implementation Status
 
-## Current phase: 4 — Facebook Page + inbox (branch `feature/facebook-inbox`, not committed yet)
+## Current phase: 4 — Facebook Page + inbox (branch `feature/facebook-inbox`; 4.1 committed `5fadca3`, 4.2 not committed)
+
+### Slice 4.2 result (frontend inbox + Page connection)
+- `/o/{slug}/inbox`: conversation list (open / unread / closed / only mine, load more), thread with reply box
+  (Enter sends, Idempotency-Key per typed message, 2000-char limit, 24 h window notice), take over / release,
+  close / reopen, patient details panel (xl screens). Phones: one column switched by `?c=`.
+- Realtime: `@microsoft/signalr` 10.0.11 (matches ASP.NET Core 10; 11.x not used). Hub events only carry a
+  conversation id; data is reloaded over REST. "Live updates on/off" indicator; rejoin + refresh after reconnect.
+- `/o/{slug}/channels` (admin): Facebook Login via Meta JS SDK (`NEXT_PUBLIC_META_APP_ID`), choose Pages,
+  connect, reconnect when the token is invalid, disconnect with confirmation. Without an App ID it shows a notice.
+- `/me` memberships now include `memberId` (used for "assign to me").
+- Fixes found by the browser check: CORS now allows `Idempotency-Key` and the SignalR headers; the Messenger name
+  lookup no longer blocks an incoming message on timeout or an unreadable token; a reply never stays stuck as
+  `queued` when Graph is unreachable or the token cannot be decrypted (marked failed / channel needs reconnect).
+- Verified: backend 136/136, frontend Vitest 18/18, typecheck, lint, build. Browser (E2E Test Clinic, local fake
+  Page + signed local webhook): message arrives live, opens, reply failure shown, channel shows "needs reconnect",
+  disconnect works. Not verified: real Facebook Login and real sending (needs the owner's Meta app).
 
 ### Slice 4.1 result (backend: channels, Meta webhooks, jobs, inbox API, SignalR)
 - Domain: `ChannelConnection`, `Customer`, `CustomerChannelIdentity`, `Conversation` (24 h reply window),

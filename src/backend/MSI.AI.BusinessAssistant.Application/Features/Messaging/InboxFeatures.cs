@@ -241,8 +241,17 @@ public sealed class InboxHandlers(
 
         var psid = await db.CustomerChannelIdentities.Where(i => i.Id == conversation.CustomerIdentityId)
             .Select(i => i.ExternalUserId).SingleAsync(ct);
-        var token = tokens.Unprotect(channel.AccessTokenCiphertext, channel.TokenKeyVersion);
-        var result = await messenger.SendTextAsync(channel.ExternalId, token, psid, message.Text!, ct);
+        SendResult result;
+        try
+        {
+            var token = tokens.Unprotect(channel.AccessTokenCiphertext, channel.TokenKeyVersion);
+            result = await messenger.SendTextAsync(channel.ExternalId, token, psid, message.Text!, ct);
+        }
+        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or InvalidOperationException)
+        {
+            // The stored token cannot be read (key removed or data damaged): the Page has to be connected again.
+            result = new SendResult(null, SendFailure.InvalidToken, "token_unreadable");
+        }
         if (result.IsSuccess)
         {
             message.MarkSent(result.MessageId!);
