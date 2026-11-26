@@ -201,6 +201,26 @@ public sealed class InboxTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Unread_count_for_the_menu_badge_follows_new_messages_and_reading()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await TestApiFactory.CreateMigratedAsync(postgres, ct);
+        var c = await ClinicWithPageAsync(factory, ct);
+        async Task<int> Unread() =>
+            (await c.Owner.GetFromJsonAsync<JsonElement>($"/api/v1/orgs/{c.OrgId}/conversations/unread-count", ct)).GetProperty("count").GetInt32();
+
+        Assert.Equal(0, await Unread());
+        await PostWebhookAsync(factory, MessengerPayload(PageId, "psid-u1", "m_u1", "hello", DateTimeOffset.UtcNow), ct);
+        await PostWebhookAsync(factory, MessengerPayload(PageId, "psid-u2", "m_u2", "hi", DateTimeOffset.UtcNow), ct);
+        await RunJobsAsync(factory, ct);
+        Assert.Equal(2, await Unread()); // two conversations, not two messages
+
+        var first = (await ConversationsAsync(c.Owner, c.OrgId, ct))[0].GetProperty("id").GetGuid();
+        await c.Owner.PostJsonAsync($"/api/v1/orgs/{c.OrgId}/conversations/{first}/read", null, ct);
+        Assert.Equal(1, await Unread());
+    }
+
+    [Fact]
     public async Task Delivery_and_read_receipts_show_on_the_reply()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -37,4 +37,7 @@ internal sealed class SignalRInboxNotifier(IHubContext<InboxHub> hub) : IInboxNo
 {
     public Task ConversationChangedAsync(Guid organizationId, Guid conversationId, CancellationToken cancellationToken) =>
         hub.Clients.Group(InboxHub.Group(organizationId)).SendAsync("conversationChanged", conversationId, cancellationToken);
+
+    public Task CustomerMessageAsync(Guid organizationId, Guid conversationId, string customerName, CancellationToken cancellationToken) =>
+        hub.Clients.Group(InboxHub.Group(organizationId)).SendAsync("customerMessage", conversationId, customerName, cancellationToken);
 }

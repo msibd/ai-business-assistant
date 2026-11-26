@@ -38,6 +38,15 @@ export const inboxBn = {
     reopen: "আবার খুলুন",
     tooLong: "মেসেজ ২০০০ অক্ষরের বেশি হতে পারবে না।",
   },
+  alerts: {
+    title: "{name}: নতুন মেসেজ",
+    body: "ইনবক্স খুলতে এখানে চাপুন।",
+    soundOn: "শব্দ চালু",
+    soundOff: "শব্দ বন্ধ",
+    enableDesktop: "ডেস্কটপ নোটিফিকেশন চালু করুন",
+    desktopOn: "ডেস্কটপ নোটিফিকেশন চালু",
+    desktopBlocked: "ব্রাউজারে নোটিফিকেশন বন্ধ করা আছে",
+  },
   customer: {
     title: "রোগীর তথ্য",
     name: "নাম",
@@ -122,6 +131,15 @@ export const inboxEn: InboxMessages = {
     close: "Close",
     reopen: "Reopen",
     tooLong: "A message can't be longer than 2000 characters.",
+  },
+  alerts: {
+    title: "{name}: new message",
+    body: "Click to open the inbox.",
+    soundOn: "Sound on",
+    soundOff: "Sound off",
+    enableDesktop: "Turn on desktop notifications",
+    desktopOn: "Desktop notifications on",
+    desktopBlocked: "Notifications are blocked in the browser",
   },
   customer: {
     title: "Patient details",

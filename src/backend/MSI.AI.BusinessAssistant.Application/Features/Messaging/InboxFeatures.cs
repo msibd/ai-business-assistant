@@ -113,6 +113,10 @@ public sealed class InboxHandlers(
             x.c.CanReply(now), x.c.LastCustomerMessageAt + Conversation.ReplyWindow, x.c.HandoffReason)).ToList();
     }
 
+    /// <summary>Open conversations with unread customer messages (the inbox badge in the menu).</summary>
+    public async Task<Result<int>> UnreadCountAsync(CancellationToken ct) =>
+        await db.Conversations.CountAsync(c => c.Status == ConversationStatus.Open && c.UnreadCount > 0, ct);
+
     public async Task<Result<ConversationListItem>> GetAsync(Guid id, CancellationToken ct)
     {
         var all = await ListOneAsync(id, ct);

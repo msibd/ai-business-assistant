@@ -218,6 +218,10 @@ public sealed class MessengerEventProcessor(
         stored.Processed(channel.OrganizationId, now);
         await db.SaveChangesAsync(ct);
         await notifier.ConversationChangedAsync(channel.OrganizationId, conversation.Id, ct);
+        if (!parsed.IsEcho)
+        {
+            await notifier.CustomerMessageAsync(channel.OrganizationId, conversation.Id, customer.DisplayName, ct);
+        }
     }
 
     /// <summary>Delivery/read receipt: moves the conversation's watermark. Unknown customers are ignored (nothing to mark).</summary>

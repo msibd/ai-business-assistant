@@ -365,6 +365,7 @@ export const inboxApi = {
     return request<Conversation[]>("GET", `${orgPath(orgId)}/conversations?${q}`);
   },
   conversation: (orgId: string, id: string) => request<Conversation>("GET", `${orgPath(orgId)}/conversations/${id}`),
+  unreadCount: (orgId: string) => request<{ count: number }>("GET", `${orgPath(orgId)}/conversations/unread-count`),
   messages: (orgId: string, id: string) => request<ChatMessage[]>("GET", `${orgPath(orgId)}/conversations/${id}/messages`),
   reply: (orgId: string, id: string, text: string, idempotencyKey: string) =>
     request<ChatMessage>("POST", `${orgPath(orgId)}/conversations/${id}/messages`, { text }, false, { "Idempotency-Key": idempotencyKey }),

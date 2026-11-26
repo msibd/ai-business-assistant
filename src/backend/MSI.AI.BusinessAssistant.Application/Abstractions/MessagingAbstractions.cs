@@ -60,6 +60,12 @@ public interface IMessengerClient
 public interface IInboxNotifier
 {
     Task ConversationChangedAsync(Guid organizationId, Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A customer sent a new message (drives the inbox sound and desktop notification). Carries the customer's display
+    /// name only — never message text, so nothing private appears on a shared reception screen.
+    /// </summary>
+    Task CustomerMessageAsync(Guid organizationId, Guid conversationId, string customerName, CancellationToken cancellationToken);
 }
 
 /// <summary>A background job type. The worker runs it inside its own DI scope with the job's tenant set.</summary>

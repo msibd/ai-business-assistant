@@ -9,6 +9,7 @@ import { Thread } from "@/components/inbox/thread";
 import { Button } from "@/components/ui/button";
 import { inboxApi, type Channel, type Conversation, type ConversationFilter } from "@/lib/api";
 import { formatMoment, formatNumber, useI18n } from "@/lib/i18n";
+import { AlertControls } from "@/components/inbox/alert-controls";
 import { useInboxEvents } from "@/lib/inbox-realtime";
 import { hasRole, useOrg } from "@/lib/org";
 import { cn } from "@/lib/utils";
@@ -80,7 +81,7 @@ export default function InboxPage() {
     };
   }, [orgId, selectedId, versions]);
 
-  const live = useInboxEvents(orgId, (changedId) => {
+  const live = useInboxEvents((changedId) => {
     void reloadList();
     if (changedId) setVersions((v) => ({ ...v, [changedId]: (v[changedId] ?? 0) + 1 }));
     else setVersions((v) => ({ ...v, "*": (v["*"] ?? 0) + 1 })); // reconnected: refresh everything
@@ -115,13 +116,14 @@ export default function InboxPage() {
         className={cn("flex w-full min-w-0 flex-col border-border md:w-80 md:shrink-0 md:border-r", selectedId && "hidden md:flex")}
       >
         <div className="space-y-3 border-b border-border p-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h1 className="text-lg font-semibold">{l.title}</h1>
             <span className={cn("flex items-center gap-1.5 text-xs", live ? "text-muted-foreground" : "text-destructive")}>
               <span className={cn("size-2 rounded-full", live ? "bg-primary" : "bg-destructive")} aria-hidden />
               {live ? l.live : l.offline}
             </span>
           </div>
+          <AlertControls />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={l.title}>
             {FILTERS.map((f) => (
               <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => setFilter(f)}>

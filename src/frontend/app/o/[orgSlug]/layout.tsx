@@ -28,7 +28,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/lib/auth";
 import { Loading, useRequireAuth } from "@/lib/guards";
-import { useI18n } from "@/lib/i18n";
+import { formatNumber, useI18n } from "@/lib/i18n";
+import { InboxRealtimeProvider, useInboxRealtime } from "@/lib/inbox-realtime";
 import { hasRole, OrgContext } from "@/lib/org";
 import { cn } from "@/lib/utils";
 
@@ -111,6 +112,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
               >
                 <Icon className="size-4" aria-hidden />
                 {label}
+                {href === `${base}/inbox` && <UnreadBadge />}
               </Link>
             </li>
           );
@@ -150,6 +152,7 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
 
   return (
     <OrgContext.Provider value={org}>
+      <InboxRealtimeProvider organizationId={org.organizationId} orgSlug={org.slug}>
       <div className="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
         <header className="flex items-center justify-between border-b bg-card px-4 py-3 lg:hidden">
           <span className="truncate font-semibold">{org.name}</span>
@@ -167,6 +170,19 @@ export default function OrgLayout({ children }: { children: ReactNode }) {
           </main>
         )}
       </div>
+      </InboxRealtimeProvider>
     </OrgContext.Provider>
+  );
+}
+
+/** Number of open conversations with unread customer messages (live, from the shared realtime connection). */
+function UnreadBadge() {
+  const { unread } = useInboxRealtime();
+  const { locale } = useI18n();
+  if (unread === 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-marigold px-1.5 text-xs font-semibold text-foreground" aria-label={`${unread}`}>
+      {formatNumber(locale, unread)}
+    </span>
   );
 }

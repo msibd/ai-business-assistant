@@ -73,6 +73,12 @@ internal static class MessagingEndpoints
         inbox.MapGet("/", async (string? status, bool? mine, DateTimeOffset? before, InboxHandlers h, CancellationToken ct) =>
                 (await h.ListAsync(status, mine ?? false, before, ct)).OkOrProblem())
             .RequireOrganizationRole(OrganizationRole.Viewer);
+        inbox.MapGet("/unread-count", async (InboxHandlers h, CancellationToken ct) =>
+            {
+                var r = await h.UnreadCountAsync(ct);
+                return r.IsSuccess ? Results.Ok(new { count = r.Value }) : r.ToProblem();
+            })
+            .RequireOrganizationRole(OrganizationRole.Viewer);
         inbox.MapGet("/{id:guid}", async (Guid id, InboxHandlers h, CancellationToken ct) => (await h.GetAsync(id, ct)).OkOrProblem())
             .RequireOrganizationRole(OrganizationRole.Viewer);
         inbox.MapGet("/{id:guid}/messages", async (Guid id, DateTimeOffset? before, InboxHandlers h, CancellationToken ct) =>
