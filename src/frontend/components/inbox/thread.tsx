@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowLeft, Paperclip, Send } from "lucide-react";
+import { ArrowLeft, Bot, Paperclip, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FormMessage } from "@/components/form";
 import { Badge } from "@/components/ui/badge";
@@ -106,6 +106,7 @@ export function Thread({
   };
 
   const mine = conversation.assignedMemberId === org.memberId;
+  const aiHandling = conversation.handlingMode === "ai";
   const isOpen = conversation.status === "open";
   const tooLong = text.length > MAX_LENGTH;
 
@@ -121,9 +122,29 @@ export function Thread({
             {conversation.channelName}
             {conversation.assignedName ? ` · ${format(it.assignedTo, { name: conversation.assignedName })}` : ""}
           </p>
+          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                aiHandling ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground",
+              )}
+            >
+              {aiHandling ? <Bot className="size-3.5" aria-hidden /> : <UserRound className="size-3.5" aria-hidden />}
+              {aiHandling ? t.ai.inbox.aiHandling : t.ai.inbox.humanHandling}
+            </span>
+            {!aiHandling && conversation.handoffReason && (
+              <span className="rounded-full bg-marigold/25 px-2 py-0.5">
+                {format(t.ai.inbox.reason, { reason: t.ai.reasons[conversation.handoffReason] ?? conversation.handoffReason })}
+              </span>
+            )}
+          </p>
         </div>
         {canAct && (
           <div className="flex flex-wrap gap-2">
+            <Button variant={aiHandling ? "default" : "outline"} size="sm" disabled={busy}
+              onClick={() => act(() => inboxApi.setHandling(orgId, id, !aiHandling))}>
+              {aiHandling ? t.ai.inbox.takeOver : t.ai.inbox.returnToAi}
+            </Button>
             {mine ? (
               <Button variant="outline" size="sm" disabled={busy} onClick={() => act(() => inboxApi.assign(orgId, id, null))}>
                 {it.release}

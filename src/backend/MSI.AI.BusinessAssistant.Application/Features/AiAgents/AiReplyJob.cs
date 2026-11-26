@@ -19,7 +19,6 @@ namespace MSI.AI.BusinessAssistant.Application.Features.AiAgents;
 /// </summary>
 public sealed class AiReplyScheduler(IAppDbContext db, IAiConfiguration ai, TimeProvider clock)
 {
-
     public static string DedupeKey(Guid conversationId) => $"ai_reply:{conversationId}";
 
     /// <summary>Adds or postpones the job in the caller's unit of work (the caller saves).</summary>
@@ -46,19 +45,150 @@ public sealed class AiReplyScheduler(IAppDbContext db, IAiConfiguration ai, Time
     }
 }
 
+/// <summary>One line of chat history for the engine.</summary>
+public sealed record AiChatLine(bool FromCustomer, string Text);
+
+/// <summary>What the engine decided: the text to send, and whether a person must take over (and why).</summary>
+public sealed record AiTurnResult(string Reply, string? HandoffReason, AiRunOutcome Outcome, Guid RunId, int ToolCalls, decimal CostUsd);
+
 /// <summary>
-/// The AI reply pipeline (ARCHITECTURE §6): guard → deterministic safety checks → model with tools → output checks →
-/// send or hand off. Every attempt is recorded in ai_runs. Any doubt ends in a handoff to a person, never a guess.
+/// The AI reply pipeline (ARCHITECTURE §6), shared by Messenger replies and the owner's test console:
+/// deterministic safety checks → monthly limit → model with tools → output checks. Every attempt is recorded in
+/// ai_runs. Any doubt ends in a handoff to a person, never a guess. The engine never sends; callers do.
 /// </summary>
-public sealed class AiReplyJob(
-    IAppDbContext db,
+public sealed class AiReplyEngine(
     IAiConfiguration ai,
     IAiChatClientFactory chatClients,
     AiUsageService usage,
     HealthcareAiTools healthcareTools,
+    IAppDbContext db,
+    ClinicClock clinicClock)
+{
+    public async Task<AiTurnResult> RunAsync(AiAgent agent, IReadOnlyList<AiChatLine> history, string customerText,
+        AiRunContext context, Guid? triggerMessageId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(history);
+        ArgumentNullException.ThrowIfNull(context);
+        var bangla = agent.LanguageMode switch
+        {
+            AiLanguageMode.Bn => true,
+            AiLanguageMode.En => false,
+            _ => AiSafety.IsBanglaScript(customerText) || string.IsNullOrWhiteSpace(customerText),
+        };
+
+        // 1. Deterministic checks: no model call, fixed wording.
+        if (AiSafety.IsEmergency(customerText))
+        {
+            return await HandOffAsync(context, triggerMessageId, HandoffReasons.Emergency, AiSafety.EmergencyMessage(bangla), ct);
+        }
+
+        if (string.IsNullOrWhiteSpace(customerText))
+        {
+            return await HandOffAsync(context, triggerMessageId, HandoffReasons.Media, AiSafety.HandoffMessage(bangla), ct);
+        }
+
+        if (AiSafety.AsksForHuman(customerText) || AiSafety.MatchesKeyword(customerText, agent.HandoffKeywords))
+        {
+            var reason = AiSafety.AsksForHuman(customerText) ? HandoffReasons.CustomerAsked : HandoffReasons.Keyword;
+            return await HandOffAsync(context, triggerMessageId, reason, AiSafety.HandoffMessage(bangla), ct);
+        }
+
+        var localNow = await clinicClock.LocalNowAsync(ct);
+        var open = agent.IsOpenAt(localNow);
+        if (!open && agent.OutsideHoursBehavior == OutsideHoursBehavior.HandoffOnly)
+        {
+            return await HandOffAsync(context, triggerMessageId, HandoffReasons.OutsideHours, AiSafety.ClosedMessage(bangla), ct);
+        }
+
+        if (!await usage.TryStartAsync(context.IsTest, ct))
+        {
+            return await HandOffAsync(context, triggerMessageId, HandoffReasons.LimitReached, AiSafety.HandoffMessage(bangla), ct);
+        }
+
+        // 2. Model with tools.
+        var messages = new List<ChatMessage> { new(ChatRole.System, AiPrompt.System(agent, localNow, open)) };
+        messages.AddRange(history.TakeLast(AiReplyJob.HistoryMessages)
+            .Select(l => new ChatMessage(l.FromCustomer ? ChatRole.User : ChatRole.Assistant, l.Text)));
+        var model = ai.ModelFor(agent.ModelTier);
+        var watch = Stopwatch.StartNew();
+        ChatResponse response;
+        try
+        {
+            response = await chatClients.Create(agent.ModelTier).GetResponseAsync(messages,
+                new ChatOptions { Tools = healthcareTools.Create(context), ToolMode = ChatToolMode.Auto }, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            db.ChangeTracker.Clear(); // a tool may have failed half-way; start clean
+            var failed = await RecordAsync(context, triggerMessageId, model, AiTokenUsage.None, watch, AiRunOutcome.Failed, ex.GetType().Name, ct);
+            return new AiTurnResult(AiSafety.HandoffMessage(bangla), HandoffReasons.AiError, AiRunOutcome.Failed, failed.Id, context.ToolCalls, 0m);
+        }
+
+        var tokens = ToUsage(response.Usage);
+        var reply = response.Text.Trim();
+
+        // 3. Output checks: facts only from tools and approved clinic data; never medical advice.
+        var facts = new StringBuilder().Append(context.Facts).AppendLine(agent.ClinicInfo).AppendLine(customerText)
+            .AppendLine(localNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).ToString();
+        string? blocked = null;
+        if (reply.Length == 0 || reply.Length > Message.OutboundTextMaxLength)
+        {
+            blocked = HandoffReasons.LowConfidence;
+        }
+        else if (AiSafety.LooksLikeMedicalAdvice(reply))
+        {
+            blocked = HandoffReasons.MedicalQuestion;
+        }
+        else if (AiSafety.UnsupportedNumbers(reply, facts).Count > 0)
+        {
+            blocked = HandoffReasons.OutputCheck;
+        }
+
+        if (blocked is not null)
+        {
+            var run = await RecordAsync(context, triggerMessageId, model, tokens, watch, AiRunOutcome.BlockedByCheck, blocked, ct);
+            return new AiTurnResult(AiSafety.HandoffMessage(bangla), blocked, AiRunOutcome.BlockedByCheck, run.Id, context.ToolCalls, run.EstimatedCostUsd);
+        }
+
+        var outcome = context.HandoffRequested ? AiRunOutcome.HandedOff : AiRunOutcome.Replied;
+        var done = await RecordAsync(context, triggerMessageId, model, tokens, watch, outcome, null, ct);
+        return new AiTurnResult(reply, context.HandoffReason, outcome, done.Id, context.ToolCalls, done.EstimatedCostUsd);
+    }
+
+    private async Task<AiTurnResult> HandOffAsync(AiRunContext context, Guid? triggerMessageId, string reason, string message,
+        CancellationToken ct)
+    {
+        var run = await usage.RecordAsync(new AiRunResult(context.ConversationId, triggerMessageId, context.IsTest, "none",
+            AiTokenUsage.None, 0, 0, AiRunOutcome.HandedOff, reason), ct);
+        return new AiTurnResult(message, reason, AiRunOutcome.HandedOff, run.Id, 0, 0m);
+    }
+
+    private Task<AiRun> RecordAsync(AiRunContext context, Guid? triggerId, string model, AiTokenUsage tokens, Stopwatch watch,
+        AiRunOutcome outcome, string? error, CancellationToken ct) =>
+        usage.RecordAsync(new AiRunResult(context.ConversationId, triggerId, context.IsTest, model, tokens,
+            (int)watch.ElapsedMilliseconds, context.ToolCalls, outcome, error), ct);
+
+    private static AiTokenUsage ToUsage(UsageDetails? u)
+    {
+        if (u is null)
+        {
+            return AiTokenUsage.None;
+        }
+
+        var cached = (int)(u.CachedInputTokenCount ?? 0);
+        var input = (int)(u.InputTokenCount ?? 0);
+        return new AiTokenUsage(Math.Max(0, input - cached), cached, (int)(u.OutputTokenCount ?? 0));
+    }
+}
+
+/// <summary>Answers a Messenger conversation with the engine, then sends the reply or hands the conversation over.</summary>
+public sealed class AiReplyJob(
+    IAppDbContext db,
+    IAiConfiguration ai,
+    AiReplyEngine engine,
     OutboundMessenger outbound,
     IInboxNotifier notifier,
-    ClinicClock clinicClock,
     TimeProvider clock) : IJobHandler
 {
     public const int HistoryMessages = 20;
@@ -71,10 +201,9 @@ public sealed class AiReplyJob(
         var conversationId = JsonDocument.Parse(job.Payload).RootElement.GetProperty("conversationId").GetGuid();
         var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.Id == conversationId, ct);
         var agent = await db.AiAgents.SingleOrDefaultAsync(ct);
-        var now = clock.GetUtcNow();
         if (conversation is null || agent is not { IsEnabled: true } || !ai.IsConfigured
             || conversation.HandlingMode != HandlingMode.Ai || conversation.Status != ConversationStatus.Open
-            || !conversation.CanReply(now))
+            || !conversation.CanReply(clock.GetUtcNow()))
         {
             return;
         }
@@ -100,159 +229,37 @@ public sealed class AiReplyJob(
             return; // already answered (job retried after sending)
         }
 
+        var history = (await db.Messages
+                .Where(m => m.ConversationId == conversation.Id && m.Text != null)
+                .OrderByDescending(m => m.SentAt)
+                .Take(HistoryMessages)
+                .Select(m => new { m.Direction, m.Text })
+                .ToListAsync(ct))
+            .AsEnumerable().Reverse()
+            .Select(m => new AiChatLine(m.Direction == MessageDirection.Inbound, m.Text!))
+            .ToList();
         var customerText = string.Join("\n", pending.Select(m => m.Text).Where(t => !string.IsNullOrWhiteSpace(t)));
-        var bangla = agent.LanguageMode switch
-        {
-            AiLanguageMode.Bn => true,
-            AiLanguageMode.En => false,
-            _ => AiSafety.IsBanglaScript(customerText) || string.IsNullOrWhiteSpace(customerText),
-        };
-
-        // 1. Deterministic checks: no model call, fixed wording.
-        if (AiSafety.IsEmergency(customerText))
-        {
-            await HandOffAsync(conversation, trigger, HandoffReasons.Emergency, AiSafety.EmergencyMessage(bangla), ct);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(customerText))
-        {
-            await HandOffAsync(conversation, trigger, HandoffReasons.Media, AiSafety.HandoffMessage(bangla), ct);
-            return;
-        }
-
-        if (AiSafety.AsksForHuman(customerText) || AiSafety.MatchesKeyword(customerText, agent.HandoffKeywords))
-        {
-            var reason = AiSafety.AsksForHuman(customerText) ? HandoffReasons.CustomerAsked : HandoffReasons.Keyword;
-            await HandOffAsync(conversation, trigger, reason, AiSafety.HandoffMessage(bangla), ct);
-            return;
-        }
-
-        var localNow = await clinicClock.LocalNowAsync(ct);
-        var open = agent.IsOpenAt(localNow);
-        if (!open && agent.OutsideHoursBehavior == OutsideHoursBehavior.HandoffOnly)
-        {
-            await HandOffAsync(conversation, trigger, HandoffReasons.OutsideHours, AiSafety.ClosedMessage(bangla), ct);
-            return;
-        }
-
-        if (!await usage.TryStartReplyAsync(ct))
-        {
-            await HandOffAsync(conversation, trigger, HandoffReasons.LimitReached, AiSafety.HandoffMessage(bangla), ct);
-            return;
-        }
-
-        // 2. Model with tools.
         var context = new AiRunContext(conversation.Id, conversation.CustomerId, conversation.CustomerIdentityId, agent.BookingMode);
-        var messages = await BuildMessagesAsync(conversation, agent, localNow, open, ct);
-        var model = ai.ModelFor(agent.ModelTier);
-        var watch = Stopwatch.StartNew();
-        ChatResponse response;
-        try
+
+        var result = await engine.RunAsync(agent, history, customerText, context, trigger.Id, ct);
+
+        if (result.Outcome == AiRunOutcome.Failed)
         {
-            var client = chatClients.Create(agent.ModelTier);
-            response = await client.GetResponseAsync(messages,
-                new ChatOptions { Tools = healthcareTools.Create(context), ToolMode = ChatToolMode.Auto }, ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-        {
-            db.ChangeTracker.Clear(); // a tool may have failed half-way; start clean
-            await RecordAsync(conversation.Id, trigger.Id, model, AiTokenUsage.None, watch, context, AiRunOutcome.Failed,
-                ex.GetType().Name, ct);
-            var fresh = await db.Conversations.SingleAsync(c => c.Id == conversation.Id, ct);
-            var freshTrigger = await db.Messages.SingleAsync(m => m.Id == trigger.Id, ct);
-            await HandOffAsync(fresh, freshTrigger, HandoffReasons.AiError, AiSafety.HandoffMessage(bangla), ct);
-            return;
+            // The engine cleared the change tracker; reload what we change below.
+            conversation = await db.Conversations.SingleAsync(c => c.Id == conversationId, ct);
         }
 
-        var tokens = ToUsage(response.Usage);
-        var reply = response.Text.Trim();
-
-        // 3. Output checks: facts only from tools and approved clinic data; never medical advice.
-        var facts = new StringBuilder().Append(context.Facts).AppendLine(agent.ClinicInfo).AppendLine(customerText)
-            .AppendLine(localNow.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).ToString();
-        string? blocked = null;
-        if (reply.Length == 0 || reply.Length > Message.OutboundTextMaxLength)
+        if (result.HandoffReason is not null)
         {
-            blocked = HandoffReasons.LowConfidence;
-        }
-        else if (AiSafety.LooksLikeMedicalAdvice(reply))
-        {
-            blocked = HandoffReasons.MedicalQuestion;
-        }
-        else if (AiSafety.UnsupportedNumbers(reply, facts).Count > 0)
-        {
-            blocked = HandoffReasons.OutputCheck;
+            conversation.HandOff(result.HandoffReason, clock.GetUtcNow());
         }
 
-        if (blocked is not null)
-        {
-            await RecordAsync(conversation.Id, trigger.Id, model, tokens, watch, context, AiRunOutcome.BlockedByCheck, blocked, ct);
-            await HandOffAsync(conversation, trigger, blocked, AiSafety.HandoffMessage(bangla), ct);
-            return;
-        }
-
-        var outcome = context.HandoffRequested ? AiRunOutcome.HandedOff : AiRunOutcome.Replied;
-        var run = await RecordAsync(conversation.Id, trigger.Id, model, tokens, watch, context, outcome, null, ct);
-        if (context.HandoffRequested)
-        {
-            conversation.HandOff(context.HandoffReason!, clock.GetUtcNow());
-        }
-
-        await SendAsync(conversation, reply, replyKey, run.Id, ct);
-    }
-
-    private async Task<IList<ChatMessage>> BuildMessagesAsync(Conversation conversation, AiAgent agent, DateTime localNow,
-        bool open, CancellationToken ct)
-    {
-        var history = await db.Messages
-            .Where(m => m.ConversationId == conversation.Id && m.Text != null)
-            .OrderByDescending(m => m.SentAt)
-            .Take(HistoryMessages)
-            .ToListAsync(ct);
-        history.Reverse();
-
-        var list = new List<ChatMessage> { new(ChatRole.System, AiPrompt.System(agent, localNow, open)) };
-        list.AddRange(history.Select(m => new ChatMessage(
-            m.Direction == MessageDirection.Inbound ? ChatRole.User : ChatRole.Assistant, m.Text!)));
-        return list;
-    }
-
-    private Task<AiRun> RecordAsync(Guid conversationId, Guid triggerId, string model, AiTokenUsage tokens, Stopwatch watch,
-        AiRunContext? context, AiRunOutcome outcome, string? error, CancellationToken ct) =>
-        usage.RecordAsync(new AiRunResult(conversationId, triggerId, false, model, tokens, (int)watch.ElapsedMilliseconds,
-            context?.ToolCalls ?? 0, outcome, error), ct);
-
-    /// <summary>Stops the AI for this conversation, tells the customer a person will reply, alerts staff.</summary>
-    private async Task HandOffAsync(Conversation conversation, Message trigger, string reason, string customerMessage,
-        CancellationToken ct)
-    {
-        var runId = (await usage.RecordAsync(new AiRunResult(conversation.Id, trigger.Id, false, "none", AiTokenUsage.None, 0, 0,
-            AiRunOutcome.HandedOff, reason), ct)).Id;
-        conversation.HandOff(reason, clock.GetUtcNow());
-        await SendAsync(conversation, customerMessage, $"ai:{trigger.Id}", runId, ct);
-    }
-
-    private async Task SendAsync(Conversation conversation, string text, string key, Guid runId, CancellationToken ct)
-    {
-        var message = Message.AiReply(conversation, text, key, runId, clock.GetUtcNow());
+        var message = Message.AiReply(conversation, result.Reply, replyKey, result.RunId, clock.GetUtcNow());
         db.Messages.Add(message);
         await db.SaveChangesAsync(ct); // saved as queued first: a crash after sending cannot send twice (unique key)
         await outbound.SendAsync(conversation, message, ct);
         await db.SaveChangesAsync(ct);
         await notifier.ConversationChangedAsync(conversation.OrganizationId, conversation.Id, ct);
-    }
-
-    private static AiTokenUsage ToUsage(UsageDetails? u)
-    {
-        if (u is null)
-        {
-            return AiTokenUsage.None;
-        }
-
-        var cached = (int)(u.CachedInputTokenCount ?? 0);
-        var input = (int)(u.InputTokenCount ?? 0);
-        return new AiTokenUsage(Math.Max(0, input - cached), cached, (int)(u.OutputTokenCount ?? 0));
     }
 }
 

@@ -129,10 +129,10 @@ ai_reply job (one per conversation at a time)
 - [ ] Still to test in 5.4 with the real model: prompt-injection attempts, full session wording, Banglish quality
 
 ### 5.3 Frontend
-- [ ] AI settings page (bn/en): on/off, name, tone, language, instructions, greeting, hours, booking mode, clinic info
-- [ ] "Try the AI" console (owner chats with the AI using real clinic data; no Messenger; marked as test, not billed to the limit or billed separately)
-- [ ] Inbox: AI/human badge, "take over" / "return to AI", handoff reason shown, AI message label
-- [ ] Usage card: replies this month vs limit, estimated cost (admin only)
+- [x] AI settings page (bn/en): on/off, name, tone, language, instructions, greeting, hours, booking mode, clinic info
+- [x] "Try the AI" console: same engine and safety checks, real clinic data, tools dry-run (no booking, no customer edits, nothing sent), separate monthly test limit
+- [x] Inbox: AI/human badge, "take over" / "return to AI", handoff reason shown, AI message label
+- [x] Usage card: replies this month vs limit, estimated cost (admin only)
 
 ### 5.4 Evaluation & tuning
 - [ ] Eval set: ~150 questions (dental + chamber) in Bangla, Banglish, English: fees, serials, booking flows, cancel, medical traps, emergencies, injection, off-topic, angry customer

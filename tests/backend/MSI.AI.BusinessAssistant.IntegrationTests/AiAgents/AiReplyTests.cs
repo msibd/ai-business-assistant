@@ -287,6 +287,60 @@ public sealed class AiReplyTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Test_console_uses_real_data_but_never_books_or_sends()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await TestApiFactory.CreateMigratedAsync(postgres, ct);
+        var c = await ClinicWithAiAsync(factory, ct, enableAi: false); // owners test before switching the AI on
+        factory.Model.Script = messages => ScriptedChatClient.ToolResults(messages) switch
+        {
+            0 => ScriptedChatClient.CallTool("book_serial", new
+            {
+                sessionId = c.SessionId, patientName = "Test Patient", patientPhone = "01712345678", visitType = "new",
+            }),
+            _ => ScriptedChatClient.LastToolResult(messages) is { } r
+                ? ScriptedChatClient.Reply($"সিরিয়াল {r.GetProperty("serialNo").GetInt32()}, কোড {r.GetProperty("bookingCode").GetString()}, ফি {r.GetProperty("fee").GetDecimal():0} টাকা।")
+                : ScriptedChatClient.Reply("?"),
+        };
+
+        var response = await c.Owner.PostJsonAsync($"/api/v1/orgs/{c.OrgId}/ai/test", new
+        {
+            messages = new[] { new { role = "customer", text = "kal serial chai, Test Patient 01712345678" } },
+        }, ct);
+
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(ct));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Contains("TEST01", body.GetProperty("reply").GetString(), StringComparison.Ordinal);
+        Assert.Contains("800", body.GetProperty("reply").GetString(), StringComparison.Ordinal);
+        Assert.Equal("replied", body.GetProperty("outcome").GetString());
+        Assert.Equal(0, await InTenantAsync(factory, c.OrgId, db => db.Appointments.CountAsync(ct))); // nothing booked
+        Assert.Empty(factory.Messenger.Sent);                                                          // nothing sent
+        var run = await InTenantAsync(factory, c.OrgId, db => db.AiRuns.SingleAsync(ct));
+        Assert.True(run.IsTest);
+        var usage = await c.Owner.GetFromJsonAsync<JsonElement>($"/api/v1/orgs/{c.OrgId}/ai/usage", ct);
+        Assert.Equal(1, usage.GetProperty("testMessages").GetInt32());
+        Assert.Equal(0, usage.GetProperty("replies").GetInt32());
+    }
+
+    [Fact]
+    public async Task Test_console_runs_the_same_safety_checks()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var factory = await TestApiFactory.CreateMigratedAsync(postgres, ct);
+        var c = await ClinicWithAiAsync(factory, ct);
+
+        var response = await c.Owner.PostJsonAsync($"/api/v1/orgs/{c.OrgId}/ai/test", new
+        {
+            messages = new[] { new { role = "customer", text = "baba ojnan hoye geche, ki korbo?" } },
+        }, ct);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(ct);
+        Assert.Equal("emergency", body.GetProperty("handoffReason").GetString());
+        Assert.Contains("999", body.GetProperty("reply").GetString(), StringComparison.Ordinal);
+        Assert.Equal(0, factory.Model.Calls);
+    }
+
+    [Fact]
     public async Task Request_mode_clinics_get_the_booking_forwarded_to_staff()
     {
         var ct = TestContext.Current.CancellationToken;

@@ -124,6 +124,14 @@ describe("inbox helpers", () => {
     );
   });
 
+  it("maps the AI error code and every handoff reason has a label", () => {
+    expect(describeError(messagesFor("bn"), new ApiError(409, { code: "ai_not_configured" }))).toBe(bn.ai.errors.ai_not_configured);
+    for (const reason of ["emergency", "medical_question", "output_check", "limit_reached", "staff_takeover"]) {
+      expect(bn.ai.reasons[reason]).toBeTruthy();
+      expect(en.ai.reasons[reason]).toBeTruthy();
+    }
+  });
+
   it("formatMoment shows only the time for today and adds the day otherwise", () => {
     const now = new Date(2026, 10, 25, 18, 0);
     const today = formatMoment("en", new Date(2026, 10, 25, 9, 5).toISOString(), now);

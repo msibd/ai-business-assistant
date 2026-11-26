@@ -318,6 +318,7 @@ export type Conversation = {
   unreadCount: number;
   canReply: boolean;
   replyWindowEndsAt: string | null;
+  handoffReason: string | null;
 };
 
 export type MessageAttachment = { type: string; url: string | null };
@@ -370,8 +371,48 @@ export const inboxApi = {
   setOpen: (orgId: string, id: string, open: boolean) =>
     request<Conversation>("POST", `${orgPath(orgId)}/conversations/${id}/${open ? "reopen" : "close"}`),
 
+  setHandling: (orgId: string, id: string, ai: boolean) =>
+    request<Conversation>("POST", `${orgPath(orgId)}/conversations/${id}/${ai ? "return-to-ai" : "takeover"}`),
+
   customer: (orgId: string, id: string) => request<Customer>("GET", `${orgPath(orgId)}/customers/${id}`),
   updateCustomer: (orgId: string, id: string, input: CustomerInput) => request<Customer>("PUT", `${orgPath(orgId)}/customers/${id}`, input),
+};
+
+// ----- AI assistant -----
+
+export type AiTone = "friendly" | "formal";
+export type AiLanguageMode = "auto" | "bn" | "en";
+export type OutsideHoursBehavior = "reply_normally" | "reply_and_inform_closed" | "handoff_only";
+export type AiModelTier = "standard" | "advanced";
+export type BookingMode = "instant" | "request";
+export type BusinessHours = { weekday: number; start: string; end: string };
+
+export type AiAgentSettings = {
+  name: string;
+  isEnabled: boolean;
+  tone: AiTone;
+  languageMode: AiLanguageMode;
+  customInstructions: string | null;
+  greetingMessage: string | null;
+  clinicInfo: string | null;
+  handoffKeywords: string[];
+  businessHours: BusinessHours[];
+  outsideHoursBehavior: OutsideHoursBehavior;
+  modelTier: AiModelTier;
+  bookingMode: BookingMode;
+};
+export type AiAgent = AiAgentSettings & { aiAvailable: boolean; updatedAt: string | null };
+
+export type AiUsage = { month: string; replies: number; replyLimit: number; testMessages: number; testLimit: number; estimatedCostUsd: number };
+
+export type AiTestLine = { role: "customer" | "assistant"; text: string };
+export type AiTestResult = { reply: string; handoffReason: string | null; outcome: string; toolCalls: number; estimatedCostUsd: number };
+
+export const aiApi = {
+  agent: (orgId: string) => request<AiAgent>("GET", `${orgPath(orgId)}/ai/agent`),
+  saveAgent: (orgId: string, settings: AiAgentSettings) => request<AiAgent>("PUT", `${orgPath(orgId)}/ai/agent`, settings),
+  usage: (orgId: string) => request<AiUsage>("GET", `${orgPath(orgId)}/ai/usage`),
+  test: (orgId: string, messages: AiTestLine[]) => request<AiTestResult>("POST", `${orgPath(orgId)}/ai/test`, { messages }),
 };
 
 // ---------- Endpoints ----------

@@ -27,7 +27,8 @@ export function describeError(t: Messages, error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 429) return t.errors.rate_limited;
     const known = error.code
-      ? ((t.errors as Record<string, string>)[error.code] ?? ((t.clinic.errors as Record<string, string>)[error.code] ?? (t.inbox.errors as Record<string, string>)[error.code]))
+      ? ((t.errors as Record<string, string>)[error.code] ?? ((t.clinic.errors as Record<string, string>)[error.code] ?? (t.inbox.errors as Record<string, string>)[error.code]
+          ?? (t.ai.errors as Record<string, string>)[error.code]))
       : undefined;
     if (known) return known;
     if (error.status === 403) return t.errors.forbidden;

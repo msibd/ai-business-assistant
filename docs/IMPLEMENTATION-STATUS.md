@@ -3,7 +3,22 @@
 ## Current phase: 5 — AI reply engine (branch `feature/ai-engine`, plan `docs/PHASE-5-AI-ENGINE-PLAN.md`, approved 2026-11-26)
 Roadmap reorganised 2026-11-26 around packages P1 (chatbot), P2 (automation), P3 (owner assistant); see `ROADMAP.md`.
 
-### Slice 5.2 result (AI reply pipeline, backend) — not committed
+### Slice 5.3 result (AI settings UI + test console) — not committed
+- Backend: pipeline split into `AiReplyEngine` (shared) and `AiReplyJob` (Messenger); `POST /ai/test` (Admin) runs the
+  same engine for the owner with `AiRunContext.ForTest`: tools that change data dry-run (`TEST01` booking preview, no
+  customer edits, nothing sent), separate monthly test limit, runs marked `is_test`.
+- Guard fixed while adding test mode: "own bookings" lookups now require a customer identity (a null identity could
+  otherwise have matched every staff booking).
+- Frontend: `/o/{slug}/ai` (admin) — on/off, name, tone, language, model tier, greeting, clinic info, instructions,
+  booking mode, handoff keywords, opening hours, outside-hours behaviour, usage card, "Try the AI" console.
+  Inbox thread shows AI/team badge, handoff reason, and "stop the AI" / "give back to the AI".
+- Local HTTPS dev setup for Facebook Login (see CLAUDE.md), minimum Page permissions.
+- Verified: backend 173/174 in an alternate artifacts folder (the 1 failure is the architecture test that cannot find
+  the repo root from that folder — re-run normally once the owner's API process is stopped); frontend 19/19,
+  typecheck, lint, build. Not verified: browser check (the in-app browser does not trust the local dev certificate),
+  real model (no API key yet).
+
+### Slice 5.2 result (AI reply pipeline, backend) — committed `be6d7b2`
 - `AiReplyScheduler` (debounced `ai_reply` job per conversation) triggered from the Messenger processor; new
   conversations start in AI mode only when the business has the AI on (D24).
 - `AiReplyJob`: guard (AI on, AI mode, open, 24 h window, not yet answered) → deterministic checks without the model

@@ -1,5 +1,6 @@
 import { clinicBn, clinicEn } from "./clinic-messages";
 import { inboxBn, inboxEn } from "./inbox-messages";
+import { aiBn, aiEn } from "./ai-messages";
 
 // UI strings in Bangla (default) and English. Keys are grouped by screen.
 // Keep wording plain: name things by what the clinic staff understand.
@@ -154,6 +155,7 @@ export const bn = {
   },
   clinic: clinicBn,
   inbox: inboxBn,
+  ai: aiBn,
   errors: {
     invalid_credentials: "ইমেইল বা পাসওয়ার্ড ভুল।",
     email_not_confirmed: "আগে ইমেইল যাচাই করুন। ইমেইলের লিংকটি দেখুন।",
@@ -328,6 +330,7 @@ export const en: Messages = {
   },
   clinic: clinicEn,
   inbox: inboxEn,
+  ai: aiEn,
   errors: {
     invalid_credentials: "Email or password is incorrect.",
     email_not_confirmed: "Verify your email first. Look for the link in your inbox.",

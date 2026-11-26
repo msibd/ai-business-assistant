@@ -17,5 +17,7 @@ public static class AiEndpoints
             .RequireOrganizationRole(OrganizationRole.Admin).Validate<UpdateAiAgentRequest>();
         ai.MapGet("/usage", async (AiAgentHandlers h, CancellationToken ct) => (await h.UsageAsync(ct)).OkOrProblem())
             .RequireOrganizationRole(OrganizationRole.Admin);
+        ai.MapPost("/test", async (AiTestRequest r, AiTestHandler h, CancellationToken ct) => (await h.RunAsync(r, ct)).OkOrProblem())
+            .RequireOrganizationRole(OrganizationRole.Admin).Validate<AiTestRequest>();
     }
 }

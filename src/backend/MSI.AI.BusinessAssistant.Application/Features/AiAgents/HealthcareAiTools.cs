@@ -14,12 +14,33 @@ namespace MSI.AI.BusinessAssistant.Application.Features.AiAgents;
 /// State of one AI run, shared with the tools. Ids come from the server (the conversation being answered),
 /// never from the model, so a tool can only see or change this customer's data inside this business.
 /// </summary>
-public sealed class AiRunContext(Guid conversationId, Guid customerId, Guid customerIdentityId, BookingMode bookingMode)
+public sealed class AiRunContext
 {
-    public Guid ConversationId { get; } = conversationId;
-    public Guid CustomerId { get; } = customerId;
-    public Guid CustomerIdentityId { get; } = customerIdentityId;
-    public BookingMode BookingMode { get; } = bookingMode;
+    public AiRunContext(Guid conversationId, Guid customerId, Guid customerIdentityId, BookingMode bookingMode)
+    {
+        ConversationId = conversationId;
+        CustomerId = customerId;
+        CustomerIdentityId = customerIdentityId;
+        BookingMode = bookingMode;
+    }
+
+    private AiRunContext(BookingMode bookingMode)
+    {
+        BookingMode = bookingMode;
+        IsTest = true;
+    }
+
+    /// <summary>
+    /// The owner's "try the AI" console: no customer, no conversation, and tools that would change data only
+    /// pretend (a test must never book a real serial or edit a real customer).
+    /// </summary>
+    public static AiRunContext ForTest(BookingMode bookingMode) => new(bookingMode);
+
+    public Guid? ConversationId { get; }
+    public Guid? CustomerId { get; }
+    public Guid? CustomerIdentityId { get; }
+    public BookingMode BookingMode { get; }
+    public bool IsTest { get; }
 
     /// <summary>Everything the tools returned in this run; the output check only allows numbers found here.</summary>
     public StringBuilder Facts { get; } = new();
@@ -185,9 +206,14 @@ public sealed class HealthcareAiTools(
             return new { error = "invalid_input" };
         }
 
+        if (ctx.IsTest)
+        {
+            return await TestBookingAsync(sessionId, name, visitType, ct);
+        }
+
         var booked = await appointments.BookForCustomerAsync(
             new BookAppointmentRequest(sessionId, name.Trim(), phone, age is >= 0 and <= 130 ? (short)age : null, visitType, serviceId, false),
-            ctx.CustomerIdentityId, ctx.ConversationId, ct);
+            ctx.CustomerIdentityId!.Value, ctx.ConversationId!.Value, ct);
         if (!booked.IsSuccess)
         {
             return new { error = booked.FirstError.Code };
@@ -203,9 +229,15 @@ public sealed class HealthcareAiTools(
 
     private async Task<object> MyAppointmentsAsync(AiRunContext ctx, CancellationToken ct)
     {
+        // Without a customer identity (test console) nothing is "own": never match bookings that have no identity.
+        if (ctx.CustomerIdentityId is not { } identityId)
+        {
+            return new { appointments = Array.Empty<object>() };
+        }
+
         var today = await clinicClock.TodayAsync(ct);
         var ids = await db.Appointments
-            .Where(a => a.CustomerIdentityId == ctx.CustomerIdentityId && a.Status == AppointmentStatus.Booked)
+            .Where(a => a.CustomerIdentityId == identityId && a.Status == AppointmentStatus.Booked)
             .Join(db.AppointmentSessions.Where(s => s.SessionDate >= today), a => a.SessionId, s => s.Id, (a, s) => a.Id)
             .Take(10)
             .ToListAsync(ct);
@@ -259,6 +291,11 @@ public sealed class HealthcareAiTools(
 
     private async Task<object> SaveLeadAsync(AiRunContext ctx, string? name, string? phone, string? note, CancellationToken ct)
     {
+        if (ctx.IsTest)
+        {
+            return new { status = "saved_test_only" };
+        }
+
         var customer = await db.Customers.SingleAsync(c => c.Id == ctx.CustomerId, ct);
         var normalized = BangladeshPhone.Normalize(phone);
         var notes = string.IsNullOrWhiteSpace(note) ? customer.Notes : $"{customer.Notes}\n[AI] {note.Trim()}".Trim();
@@ -275,11 +312,43 @@ public sealed class HealthcareAiTools(
 
     private async Task<Guid?> OwnAppointmentIdAsync(AiRunContext ctx, string bookingCode, CancellationToken ct)
     {
+        // Without a customer identity (test console) nothing is "own": never match bookings that have no identity.
+        if (ctx.CustomerIdentityId is not { } identityId)
+        {
+            return null;
+        }
+
         var code = bookingCode.Trim().ToUpperInvariant();
         return await db.Appointments
-            .Where(a => a.BookingCode == code && a.CustomerIdentityId == ctx.CustomerIdentityId)
+            .Where(a => a.BookingCode == code && a.CustomerIdentityId == identityId)
             .Select(a => (Guid?)a.Id)
             .SingleOrDefaultAsync(ct);
+    }
+
+    /// <summary>Test console: shows what a booking would look like without reserving a seat.</summary>
+    private async Task<object> TestBookingAsync(Guid sessionId, string name, string visitType, CancellationToken ct)
+    {
+        var session = await db.AppointmentSessions.SingleOrDefaultAsync(s => s.Id == sessionId, ct);
+        if (session is null)
+        {
+            return new { error = "session_not_found" };
+        }
+
+        if (session.BookedCount >= session.Capacity || session.Status != SessionStatus.Open)
+        {
+            return new { error = "session_full" };
+        }
+
+        var doctor = await db.Doctors.Where(d => d.Id == session.DoctorId).Select(d => d.Name).SingleAsync(ct);
+        var chamber = await db.ClinicLocations.Where(l => l.Id == session.LocationId).Select(l => l.Name).SingleAsync(ct);
+        return new
+        {
+            status = "test_only_not_booked", serialNo = session.BookedCount + 1, bookingCode = "TEST01",
+            date = session.SessionDate.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            startTime = session.StartTime.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            doctorName = doctor, chamber, fee = session.Fees.For(HealthcareText.Parse<VisitType>(visitType)!.Value),
+            patientName = name.Trim(),
+        };
     }
 
     private static bool Contains(string? value, string query) =>
