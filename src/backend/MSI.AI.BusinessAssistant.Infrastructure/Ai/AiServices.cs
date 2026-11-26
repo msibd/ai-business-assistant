@@ -24,6 +24,7 @@ public sealed class AiOptions
     public int MaxOutputTokens { get; set; } = 1024;
     public int MonthlyReplyLimit { get; set; } = 200;
     public int MonthlyTestLimit { get; set; } = 100;
+    public double ReplyDebounceSeconds { get; set; } = 6;
 
     /// <summary>US$ per million tokens, keyed by model id.</summary>
     public Dictionary<string, ModelPrice> Prices { get; set; } = new(StringComparer.Ordinal);
@@ -57,6 +58,8 @@ internal sealed class AiConfiguration(IOptions<AiOptions> options) : IAiConfigur
     public int MonthlyReplyLimit => o.MonthlyReplyLimit;
 
     public int MonthlyTestLimit => o.MonthlyTestLimit;
+
+    public TimeSpan ReplyDebounce => TimeSpan.FromSeconds(Math.Clamp(o.ReplyDebounceSeconds, 0, 60));
 }
 
 /// <summary>
@@ -80,8 +83,21 @@ internal sealed class AnthropicChatClientFactory(IOptions<AiOptions> options) : 
     {
         var o = options.Value;
         var model = tier == AiModelTier.Advanced ? o.AdvancedModel : o.StandardModel;
-        return client.Value.AsIChatClient(model, o.MaxOutputTokens);
+        return WithTools(client.Value.AsIChatClient(model, o.MaxOutputTokens));
     }
+
+    /// <summary>
+    /// Runs tool calls automatically, one at a time (tools share the request's DbContext, which is not thread-safe),
+    /// at most 5 rounds per reply so a confused model cannot loop and spend money.
+    /// </summary>
+    public static IChatClient WithTools(IChatClient inner) =>
+        new ChatClientBuilder(inner)
+            .UseFunctionInvocation(configure: f =>
+            {
+                f.AllowConcurrentInvocation = false;
+                f.MaximumIterationsPerRequest = 5;
+            })
+            .Build();
 
     public void Dispose()
     {

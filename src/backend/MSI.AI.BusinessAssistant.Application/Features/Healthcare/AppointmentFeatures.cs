@@ -94,7 +94,20 @@ public sealed class AppointmentHandlers(
     /// Books the next serial in a session. The serial is reserved by one atomic UPDATE (no overbooking even when
     /// many people book the last seat at once) inside the same transaction as the appointment insert.
     /// </summary>
-    public async Task<Result<AppointmentDto>> BookAsync(BookAppointmentRequest r, CancellationToken ct)
+    public async Task<Result<AppointmentDto>> BookAsync(BookAppointmentRequest r, CancellationToken ct) =>
+        await BookCoreAsync(r, r.WalkIn ? AppointmentSource.WalkIn : AppointmentSource.Agent, await CurrentMemberIdAsync(ct),
+            null, null, ct);
+
+    /// <summary>
+    /// Booking made by the AI for a Messenger customer: same rules and the same atomic serial reservation as staff
+    /// bookings, linked to the customer's identity so they can later see or cancel only their own bookings.
+    /// </summary>
+    public Task<Result<AppointmentDto>> BookForCustomerAsync(BookAppointmentRequest r, Guid customerIdentityId,
+        Guid conversationId, CancellationToken ct) =>
+        BookCoreAsync(r with { WalkIn = false }, AppointmentSource.Ai, null, customerIdentityId, conversationId, ct);
+
+    private async Task<Result<AppointmentDto>> BookCoreAsync(BookAppointmentRequest r, AppointmentSource source,
+        Guid? memberId, Guid? customerIdentityId, Guid? conversationId, CancellationToken ct)
     {
         var session = await db.AppointmentSessions.SingleOrDefaultAsync(s => s.Id == r.SessionId, ct);
         if (session is null)
@@ -133,8 +146,7 @@ public sealed class AppointmentHandlers(
         var code = await NewBookingCodeAsync(ct);
         var appointment = Appointment.Book(session, serial.Value, code, r.PatientName,
             BangladeshPhone.Normalize(r.PatientPhone)!, r.PatientAge, HealthcareText.Parse<VisitType>(r.VisitType)!.Value,
-            r.ServiceId, r.WalkIn ? AppointmentSource.WalkIn : AppointmentSource.Agent, await CurrentMemberIdAsync(ct),
-            clock.GetUtcNow());
+            r.ServiceId, source, memberId, clock.GetUtcNow(), customerIdentityId, conversationId);
         db.Appointments.Add(appointment);
         audit.Record("appointment.booked", appointment.OrganizationId, "appointment", appointment.Id,
             new { session.Id, serial, appointment.BookingCode, source = HealthcareText.Snake(appointment.Source) });

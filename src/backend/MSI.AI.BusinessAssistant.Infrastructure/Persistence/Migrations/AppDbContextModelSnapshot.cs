@@ -383,6 +383,10 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
 
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -390,6 +394,10 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CreatedByMemberId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_member_id");
+
+                    b.Property<Guid?>("CustomerIdentityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_identity_id");
 
                     b.Property<decimal?>("Fee")
                         .HasPrecision(12, 2)
@@ -466,8 +474,15 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_appointments_organization_id_booking_code");
 
+                    b.HasIndex("OrganizationId", "ConversationId")
+                        .HasDatabaseName("ix_appointments_organization_id_conversation_id");
+
                     b.HasIndex("OrganizationId", "CreatedByMemberId")
                         .HasDatabaseName("ix_appointments_organization_id_created_by_member_id");
+
+                    b.HasIndex("OrganizationId", "CustomerIdentityId")
+                        .HasDatabaseName("ix_appointments_customer_identity")
+                        .HasFilter("customer_identity_id IS NOT NULL");
 
                     b.HasIndex("OrganizationId", "ServiceId")
                         .HasDatabaseName("ix_appointments_organization_id_service_id");
@@ -1056,6 +1071,11 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("handling_mode");
+
+                    b.Property<string>("HandoffReason")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("handoff_reason");
 
                     b.Property<DateTimeOffset?>("LastCustomerMessageAt")
                         .HasColumnType("timestamp with time zone")
@@ -2041,12 +2061,26 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_appointments_organizations_organization_id");
 
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ConversationId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_conversations_organization_id_conversation_id");
+
                     b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.OrganizationMember", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId", "CreatedByMemberId")
                         .HasPrincipalKey("OrganizationId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("fk_appointments_organization_members_organization_id_created_b");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.CustomerChannelIdentity", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "CustomerIdentityId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_appointments_customer_channel_identities_organization_id_cu");
 
                     b.HasOne("MSI.AI.BusinessAssistant.Domain.Healthcare.ClinicService", null)
                         .WithMany()

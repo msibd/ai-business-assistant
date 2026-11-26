@@ -35,6 +35,8 @@ public sealed class TestApiFactory(string connectionString, int authPermitPerMin
 
     public FakeMessengerClient Messenger { get; } = new();
 
+    public ScriptedChatClient Model { get; } = new();
+
     public const string MetaAppSecret = "test-app-secret";
     public const string MetaVerifyToken = "test-verify-token";
 
@@ -52,12 +54,16 @@ public sealed class TestApiFactory(string connectionString, int authPermitPerMin
         builder.UseSetting("Security:TokenEncryption:CurrentVersion", "1");
         builder.UseSetting("Security:TokenEncryption:Keys:1", Convert.ToBase64String(new byte[32].Select((_, i) => (byte)(i + 7)).ToArray()));
         builder.UseSetting("Workers:Enabled", "false"); // tests run jobs explicitly (deterministic)
+        builder.UseSetting("AI:Anthropic:ApiKey", "test-key-not-used"); // the model is the scripted fake below
+        builder.UseSetting("AI:ReplyDebounceSeconds", "0");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Email);
             services.RemoveAll<IMessengerClient>();
             services.AddSingleton<IMessengerClient>(Messenger);
+            services.RemoveAll<IAiChatClientFactory>();
+            services.AddSingleton<IAiChatClientFactory>(new ScriptedChatClientFactory(Model));
         });
     }
 

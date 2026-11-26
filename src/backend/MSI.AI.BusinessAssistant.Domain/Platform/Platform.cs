@@ -106,6 +106,15 @@ public sealed class Job : Entity
         CreatedAt = now,
     };
 
+    /// <summary>Debounce: a pending job runs later (e.g. the customer is still typing several short messages).</summary>
+    public void Postpone(DateTimeOffset runAfter)
+    {
+        if (Status == JobStatus.Pending && runAfter > RunAfter)
+        {
+            RunAfter = runAfter;
+        }
+    }
+
     public void Succeeded(DateTimeOffset now)
     {
         Status = JobStatus.Succeeded;

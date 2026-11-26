@@ -21,6 +21,9 @@ public interface IAiConfiguration
 
     /// <summary>Monthly limit for the owner's "try the AI" console, so testing cannot run up an unlimited bill.</summary>
     int MonthlyTestLimit { get; }
+
+    /// <summary>How long to wait after a customer message before replying (more messages push it later).</summary>
+    TimeSpan ReplyDebounce { get; }
 }
 
 /// <summary>Creates the chat client for a tier. The rest of the app only sees Microsoft.Extensions.AI's IChatClient.</summary>

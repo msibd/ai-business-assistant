@@ -176,6 +176,15 @@ internal sealed class AppointmentConfig : IEntityTypeConfiguration<Appointment>
             .HasPrincipalKey(s => new { s.OrganizationId, s.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
         e.HasOne<OrganizationMember>().WithMany().HasForeignKey(x => new { x.OrganizationId, x.CreatedByMemberId })
             .HasPrincipalKey(m => new { m.OrganizationId, m.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        // Messenger link for AI bookings (customers act only on bookings from their own identity).
+        e.HasOne<MSI.AI.BusinessAssistant.Domain.Messaging.CustomerChannelIdentity>().WithMany()
+            .HasForeignKey(x => new { x.OrganizationId, x.CustomerIdentityId })
+            .HasPrincipalKey(i => new { i.OrganizationId, i.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        e.HasOne<MSI.AI.BusinessAssistant.Domain.Messaging.Conversation>().WithMany()
+            .HasForeignKey(x => new { x.OrganizationId, x.ConversationId })
+            .HasPrincipalKey(c => new { c.OrganizationId, c.Id }).IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+        e.HasIndex(x => new { x.OrganizationId, x.CustomerIdentityId }).HasFilter("customer_identity_id IS NOT NULL")
+            .HasDatabaseName("ix_appointments_customer_identity");
         e.HasIndex(x => new { x.SessionId, x.SerialNo }).IsUnique();
         e.HasIndex(x => new { x.OrganizationId, x.BookingCode }).IsUnique();
         e.HasIndex(x => new { x.OrganizationId, x.SessionId, x.Status });

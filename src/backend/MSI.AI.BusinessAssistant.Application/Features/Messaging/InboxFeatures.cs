@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using MSI.AI.BusinessAssistant.Application.Abstractions;
 using MSI.AI.BusinessAssistant.Application.Common;
@@ -11,7 +11,7 @@ namespace MSI.AI.BusinessAssistant.Application.Features.Messaging;
 public sealed record ConversationListItem(
     Guid Id, Guid CustomerId, string CustomerName, Guid ChannelId, string ChannelName, string Status, string HandlingMode,
     Guid? AssignedMemberId, string? AssignedName, string? LastMessagePreview, DateTimeOffset LastMessageAt, int UnreadCount,
-    bool CanReply, DateTimeOffset? ReplyWindowEndsAt);
+    bool CanReply, DateTimeOffset? ReplyWindowEndsAt, string? HandoffReason);
 
 public sealed record MessageDto(
     Guid Id, string Direction, string SenderType, string? SenderName, string? Text, IReadOnlyList<MessageAttachment> Attachments,
@@ -63,6 +63,7 @@ public sealed class InboxHandlers(
     IMessengerClient messenger,
     ITokenProtector tokens,
     IInboxNotifier notifier,
+    OutboundMessenger outbound,
     AuditTrail audit,
     TimeProvider clock)
 {
@@ -108,7 +109,7 @@ public sealed class InboxHandlers(
         return rows.Select(x => new ConversationListItem(
             x.c.Id, x.c.CustomerId, x.CustomerName, x.c.ChannelConnectionId, x.ChannelName, Text(x.c.Status), Text(x.c.HandlingMode),
             x.c.AssignedMemberId, x.AssignedName, x.c.LastMessagePreview, x.c.LastMessageAt, x.c.UnreadCount,
-            x.c.CanReply(now), x.c.LastCustomerMessageAt + Conversation.ReplyWindow)).ToList();
+            x.c.CanReply(now), x.c.LastCustomerMessageAt + Conversation.ReplyWindow, x.c.HandoffReason)).ToList();
     }
 
     public async Task<Result<ConversationListItem>> GetAsync(Guid id, CancellationToken ct)
@@ -181,6 +182,32 @@ public sealed class InboxHandlers(
         return (await GetAsync(id, ct)).Value;
     }
 
+    /// <summary>"Take over" (AI stops for this conversation) or "return to AI". Staff action, audited.</summary>
+    public async Task<Result<ConversationListItem>> SetHandlingAsync(Guid id, bool ai, CancellationToken ct)
+    {
+        var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.Id == id, ct);
+        if (conversation is null)
+        {
+            return Error.NotFound();
+        }
+
+        var now = clock.GetUtcNow();
+        if (ai)
+        {
+            conversation.ReturnToAi(now);
+        }
+        else
+        {
+            conversation.HandOff("staff_takeover", now);
+        }
+
+        audit.Record(ai ? "conversation.returned_to_ai" : "conversation.taken_over", conversation.OrganizationId,
+            "conversation", conversation.Id);
+        await db.SaveChangesAsync(ct);
+        await notifier.ConversationChangedAsync(conversation.OrganizationId, conversation.Id, ct);
+        return (await GetAsync(id, ct)).Value;
+    }
+
     public async Task<Result<ConversationListItem>> SetOpenAsync(Guid id, bool open, CancellationToken ct)
     {
         var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.Id == id, ct);
@@ -239,35 +266,7 @@ public sealed class InboxHandlers(
         db.Messages.Add(message);
         await db.SaveChangesAsync(ct);
 
-        var psid = await db.CustomerChannelIdentities.Where(i => i.Id == conversation.CustomerIdentityId)
-            .Select(i => i.ExternalUserId).SingleAsync(ct);
-        SendResult result;
-        try
-        {
-            var token = tokens.Unprotect(channel.AccessTokenCiphertext, channel.TokenKeyVersion);
-            result = await messenger.SendTextAsync(channel.ExternalId, token, psid, message.Text!, ct);
-        }
-        catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or InvalidOperationException)
-        {
-            // The stored token cannot be read (key removed or data damaged): the Page has to be connected again.
-            result = new SendResult(null, SendFailure.InvalidToken, "token_unreadable");
-        }
-        if (result.IsSuccess)
-        {
-            message.MarkSent(result.MessageId!);
-            conversation.BusinessMessaged(now, message.Preview, now);
-        }
-        else
-        {
-            message.MarkFailed(result.ErrorCode ?? "send_failed");
-            if (result.Failure == SendFailure.InvalidToken)
-            {
-                channel.MarkTokenInvalid(now);
-            }
-        }
-
-        audit.Record(result.IsSuccess ? "message.sent" : "message.send_failed", conversation.OrganizationId, "message", message.Id,
-            new { conversationId, result.ErrorCode });
+        var result = await outbound.SendAsync(conversation, message, ct);
         await db.SaveChangesAsync(ct);
         await notifier.ConversationChangedAsync(conversation.OrganizationId, conversation.Id, ct);
 
@@ -317,7 +316,7 @@ public sealed class InboxHandlers(
             ? null
             : new ConversationListItem(x.c.Id, x.c.CustomerId, x.CustomerName, x.c.ChannelConnectionId, x.ChannelName, Text(x.c.Status),
                 Text(x.c.HandlingMode), x.c.AssignedMemberId, x.AssignedName, x.c.LastMessagePreview, x.c.LastMessageAt,
-                x.c.UnreadCount, x.c.CanReply(now), x.c.LastCustomerMessageAt + Conversation.ReplyWindow);
+                x.c.UnreadCount, x.c.CanReply(now), x.c.LastCustomerMessageAt + Conversation.ReplyWindow, x.c.HandoffReason);
     }
 
     private async Task<MessageDto> ToDtoAsync(Message m, CancellationToken ct)

@@ -120,12 +120,13 @@ ai_reply job (one per conversation at a time)
 - [x] Usage recording + atomic monthly limit (unit + integration tests, concurrency proven)
 
 ### 5.2 Reply pipeline + healthcare tools
-- [ ] `ai_reply` job with debounce and one-at-a-time per conversation
-- [ ] Prompt builder (layer order, caching-friendly, clinic data as untrusted)
-- [ ] Tools: list_doctors, get_available_sessions, book_serial, find_my_appointments, cancel/reschedule, save_lead_details, handoff_to_human (reuse Phase 3 handlers, never duplicate booking logic)
-- [ ] Emergency/medical pre-checks; output checks (numbers must come from tool results)
-- [ ] Send + store + realtime; retries and failure → handoff
-- [ ] Integration tests with a scripted fake model: booking happy path, full session, medical refusal, emergency, injection attempt, cross-tenant tool call impossible, limit reached, provider failure
+- [x] `ai_reply` job with debounce (configurable, 6 s) and one-at-a-time per conversation (dedupe key + follow-up job)
+- [x] Prompt builder (layer order, caching-friendly, clinic data as untrusted)
+- [x] Tools: list_doctors, get_available_sessions, book_serial, find_my_appointments, cancel/reschedule, save_lead_details, handoff_to_human (reuse Phase 3 handlers, never duplicate booking logic)
+- [x] Emergency/human-request/keyword pre-checks; output checks (numbers must come from facts, no medicine wording)
+- [x] Send + store + realtime (shared `OutboundMessenger`); provider failure → handoff; takeover / return-to-AI API
+- [x] Integration tests with a scripted fake model: booking, emergency, invented fee, medicine advice, other customer's booking, AI off/takeover, limit reached, provider failure, request mode
+- [ ] Still to test in 5.4 with the real model: prompt-injection attempts, full session wording, Banglish quality
 
 ### 5.3 Frontend
 - [ ] AI settings page (bn/en): on/off, name, tone, language, instructions, greeting, hours, booking mode, clinic info

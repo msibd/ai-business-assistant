@@ -118,7 +118,13 @@ public sealed class Appointment : Entity, ITenantOwned
     public Guid OrganizationId { get; private set; }
     public Guid SessionId { get; private set; }
 
-    // customer_identity_id / conversation_id (Messenger link) are added with the Facebook phase.
+    /// <summary>
+    /// The Messenger identity that booked (AI bookings). Customers may view, cancel or move only appointments
+    /// booked from their own identity.
+    /// </summary>
+    public Guid? CustomerIdentityId { get; private set; }
+
+    public Guid? ConversationId { get; private set; }
 
     public string PatientName { get; private set; } = string.Empty;
     public string PatientPhone { get; private set; } = string.Empty;
@@ -137,7 +143,7 @@ public sealed class Appointment : Entity, ITenantOwned
 
     public static Appointment Book(AppointmentSession session, int serialNo, string bookingCode, string patientName,
         string patientPhone, short? patientAge, VisitType visitType, Guid? serviceId, AppointmentSource source,
-        Guid? createdByMemberId, DateTimeOffset now)
+        Guid? createdByMemberId, DateTimeOffset now, Guid? customerIdentityId = null, Guid? conversationId = null)
     {
         if (string.IsNullOrWhiteSpace(patientName) || patientName.Length > NameMaxLength)
         {
@@ -158,6 +164,8 @@ public sealed class Appointment : Entity, ITenantOwned
             Fee = session.Fees.For(visitType),
             Source = source,
             CreatedByMemberId = createdByMemberId,
+            CustomerIdentityId = customerIdentityId,
+            ConversationId = conversationId,
             Status = source == AppointmentSource.WalkIn ? AppointmentStatus.Arrived : AppointmentStatus.Booked,
             CreatedAt = now,
             UpdatedAt = now,

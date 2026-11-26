@@ -97,3 +97,7 @@ Next.js 16.4 differs from older versions: read `src/frontend/node_modules/next/d
   attention only); font Hind Siliguri for Bangla + Latin.
 - Frontend checks: `npm run lint`, `npm run typecheck`, `npm test` (Vitest), `npm run build`.
 - Local dev: API `http://localhost:5131` (Development, cookies SameAsRequest), frontend `http://localhost:3000`.
+- Facebook Login needs HTTPS: run the API with `--launch-profile https` (`https://localhost:7101`) and the frontend with
+  `npm run dev:https` (`https://localhost:3000`, uses the exported .NET dev certificate in `src/frontend/certificates/`,
+  git-ignored; trust it once with `dotnet dev-certs https --trust`). `.env.local` then points `NEXT_PUBLIC_API_BASE_URL`
+  to `https://localhost:7101`. Meta settings live in user-secrets (`Meta:AppId`, `Meta:AppSecret`, `Meta:VerifyToken`).

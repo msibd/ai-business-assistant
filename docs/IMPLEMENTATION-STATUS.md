@@ -3,7 +3,24 @@
 ## Current phase: 5 — AI reply engine (branch `feature/ai-engine`, plan `docs/PHASE-5-AI-ENGINE-PLAN.md`, approved 2026-11-26)
 Roadmap reorganised 2026-11-26 around packages P1 (chatbot), P2 (automation), P3 (owner assistant); see `ROADMAP.md`.
 
-### Slice 5.1 result (AI foundation, backend) — not committed
+### Slice 5.2 result (AI reply pipeline, backend) — not committed
+- `AiReplyScheduler` (debounced `ai_reply` job per conversation) triggered from the Messenger processor; new
+  conversations start in AI mode only when the business has the AI on (D24).
+- `AiReplyJob`: guard (AI on, AI mode, open, 24 h window, not yet answered) → deterministic checks without the model
+  (emergency → fixed 999 message; media-only, "talk to a person", owner keywords, closed hours → handoff) →
+  monthly limit → model with tools (`IChatClient` + function invocation, max 5 rounds, sequential) → output checks
+  (every 2+ digit number must come from tool results / clinic info / customer text; medicine & dosage wording
+  blocked) → send via `OutboundMessenger` or hand off with a polite message. Every attempt recorded in `ai_runs`.
+- Healthcare tools reuse the staff handlers (`BookForCustomerAsync` shares the atomic booking code); AI bookings are
+  linked to the customer's Messenger identity, so cancel/reschedule only work on the customer's own bookings.
+  Request-mode clinics (D20) get a handoff instead of a booking.
+- API: `POST /conversations/{id}/takeover`, `/return-to-ai`; conversation DTO has `handoffReason`.
+- Migration `AiReplyEngine` (appointments → identity/conversation links, conversations.handoff_reason), applied to dev DB.
+- Bug found by tests and fixed: optional tool parameters without defaults were treated as required by
+  Microsoft.Extensions.AI, so a model omitting e.g. `serviceId` made the tool fail.
+- Tests: backend 172/172 (new: 6 unit safety, 10 integration with a scripted fake model). No real model call yet.
+
+### Slice 5.1 result (AI foundation, backend) — committed `f986fae`
 - Packages pinned: `Anthropic` 13.14.0, `Microsoft.Extensions.AI` / `.Abstractions` 10.11.1 (no 11.x).
 - Domain `AiAgents`: `AiAgent` (settings, business hours, validation, safe default = off), `AiRun` (tokens, cost,
   outcome; no message text), `AiUsageMonthly`, `AiModelPrice.Estimate`.

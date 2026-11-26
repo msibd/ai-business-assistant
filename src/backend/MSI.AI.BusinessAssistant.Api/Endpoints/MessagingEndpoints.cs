@@ -90,6 +90,12 @@ internal static class MessagingEndpoints
             .RequireOrganizationRole(OrganizationRole.Agent);
         inbox.MapPost("/{id:guid}/reopen", async (Guid id, InboxHandlers h, CancellationToken ct) => (await h.SetOpenAsync(id, true, ct)).OkOrProblem())
             .RequireOrganizationRole(OrganizationRole.Agent);
+        inbox.MapPost("/{id:guid}/takeover", async (Guid id, InboxHandlers h, CancellationToken ct) =>
+                (await h.SetHandlingAsync(id, ai: false, ct)).OkOrProblem())
+            .RequireOrganizationRole(OrganizationRole.Agent);
+        inbox.MapPost("/{id:guid}/return-to-ai", async (Guid id, InboxHandlers h, CancellationToken ct) =>
+                (await h.SetHandlingAsync(id, ai: true, ct)).OkOrProblem())
+            .RequireOrganizationRole(OrganizationRole.Agent);
 
         var customers = org.MapGroup("/customers").WithTags("Inbox");
         customers.MapGet("/{id:guid}", async (Guid id, InboxHandlers h, CancellationToken ct) => (await h.GetCustomerAsync(id, ct)).OkOrProblem())

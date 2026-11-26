@@ -5,8 +5,11 @@
 export const META_APP_ID = process.env.NEXT_PUBLIC_META_APP_ID ?? "";
 const GRAPH_VERSION = process.env.NEXT_PUBLIC_META_GRAPH_VERSION ?? "v26.0";
 
-/** Permissions needed to list the user's Pages, subscribe our app to them and answer Messenger messages. */
-export const PAGE_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement"];
+/**
+ * Minimum permissions: list the user's Pages (pages_show_list), subscribe our app to a Page (pages_manage_metadata),
+ * read and answer Messenger messages (pages_messaging). Ask for nothing more: every extra permission is reviewed by Meta.
+ */
+export const PAGE_SCOPES = ["pages_show_list", "pages_messaging", "pages_manage_metadata"];
 
 type LoginResponse = { status: string; authResponse?: { accessToken: string; grantedScopes?: string } | null };
 type FacebookSdk = {

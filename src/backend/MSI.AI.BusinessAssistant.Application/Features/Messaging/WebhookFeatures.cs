@@ -39,6 +39,7 @@ public static class MetaSignature
 public static class JobTypes
 {
     public const string ProcessMessengerEvent = "process_messenger_event";
+    public const string AiReply = "ai_reply";
 }
 
 /// <summary>
@@ -111,6 +112,7 @@ public sealed class MessengerEventProcessor(
     IMessengerClient messenger,
     ITokenProtector tokens,
     IInboxNotifier notifier,
+    AiAgents.AiReplyScheduler aiScheduler,
     TimeProvider clock) : IJobHandler
 {
     public string Type => JobTypes.ProcessMessengerEvent;
@@ -167,9 +169,15 @@ public sealed class MessengerEventProcessor(
             .Where(c => c.CustomerIdentityId == identity.Id)
             .OrderByDescending(c => c.LastMessageAt)
             .FirstOrDefaultAsync(ct);
+        var agentOn = await db.AiAgents.AnyAsync(a => a.IsEnabled, ct);
         if (conversation is null)
         {
             conversation = Conversation.Start(identity, parsed.SentAt);
+            if (agentOn)
+            {
+                conversation.ReturnToAi(now); // D24: new conversations start with the AI when the business has it on
+            }
+
             db.Conversations.Add(conversation);
         }
         else if (conversation.Status == ConversationStatus.Closed && !parsed.IsEcho)
@@ -190,6 +198,10 @@ public sealed class MessengerEventProcessor(
         {
             conversation.CustomerMessaged(parsed.SentAt, preview, now);
             customer.Seen(parsed.SentAt);
+            if (agentOn && conversation.HandlingMode == HandlingMode.Ai)
+            {
+                await aiScheduler.ScheduleAsync(conversation, ct);
+            }
         }
 
         stored.Processed(channel.OrganizationId, now);

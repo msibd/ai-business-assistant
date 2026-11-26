@@ -179,8 +179,14 @@ public sealed class Conversation : Entity, ITenantOwned
     public Guid CustomerIdentityId { get; private set; }
     public ConversationStatus Status { get; private set; } = ConversationStatus.Open;
 
-    /// <summary>Human until the AI reply engine exists, so nothing pretends to answer.</summary>
+    /// <summary>
+    /// Who answers. New conversations start with the AI only when the business has the AI switched on (D24);
+    /// otherwise, and after any handoff, a person answers.
+    /// </summary>
     public HandlingMode HandlingMode { get; private set; } = HandlingMode.Human;
+
+    /// <summary>Why the AI handed over (shown to staff), e.g. medical_question, emergency, customer_asked.</summary>
+    public string? HandoffReason { get; private set; }
 
     public Guid? AssignedMemberId { get; private set; }
     public DateTimeOffset LastMessageAt { get; private set; }
@@ -241,6 +247,22 @@ public sealed class Conversation : Entity, ITenantOwned
     public void AssignTo(Guid? memberId, DateTimeOffset now)
     {
         AssignedMemberId = memberId;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The AI stops; a person continues. Staff see the reason.</summary>
+    public void HandOff(string reason, DateTimeOffset now)
+    {
+        HandlingMode = HandlingMode.Human;
+        HandoffReason = reason.Length > 50 ? reason[..50] : reason;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Staff give the conversation (back) to the AI.</summary>
+    public void ReturnToAi(DateTimeOffset now)
+    {
+        HandlingMode = HandlingMode.Ai;
+        HandoffReason = null;
         UpdatedAt = now;
     }
 
@@ -363,6 +385,32 @@ public sealed class Message : Entity, ITenantOwned
             CreatedAt = now,
         };
     }
+
+    /// <summary>A reply written by the AI (after safety and output checks), or a fixed safety message.</summary>
+    public static Message AiReply(Conversation conversation, string text, string idempotencyKey, Guid? aiRunId,
+        DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length > OutboundTextMaxLength)
+        {
+            throw new DomainException("A reply needs 1–2000 characters.");
+        }
+
+        return new Message
+        {
+            OrganizationId = conversation.OrganizationId,
+            ConversationId = conversation.Id,
+            Direction = MessageDirection.Outbound,
+            SenderType = MessageSender.Ai,
+            Text = text,
+            DeliveryStatus = DeliveryStatus.Queued,
+            IdempotencyKey = idempotencyKey,
+            AiRunId = aiRunId,
+            SentAt = now,
+            CreatedAt = now,
+        };
+    }
+
+    public void LinkAiRun(Guid aiRunId) => AiRunId = aiRunId;
 
     public void MarkSent(string externalId)
     {

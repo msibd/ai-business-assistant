@@ -80,6 +80,7 @@ internal sealed class ConversationConfig : IEntityTypeConfiguration<Conversation
         e.HasTenantKey();
         e.Property(x => x.Status).AsSnakeText();
         e.Property(x => x.HandlingMode).AsSnakeText();
+        e.Property(x => x.HandoffReason).HasMaxLength(50);
         e.Property(x => x.LastMessagePreview).HasMaxLength(120);
         e.HasOne<ChannelConnection>().WithMany().HasForeignKey(x => new { x.OrganizationId, x.ChannelConnectionId })
             .HasPrincipalKey(c => new { c.OrganizationId, c.Id }).OnDelete(DeleteBehavior.Restrict);

@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Committed: names only, no secrets
 !.env.example
+
+# local HTTPS dev certificate (exported .NET dev cert)
+/certificates/

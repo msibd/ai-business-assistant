@@ -50,7 +50,7 @@ public sealed class AiAgentSettingsTests(PostgresFixture postgres)
 
         Assert.False(agent.GetProperty("isEnabled").GetBoolean());
         Assert.Equal("instant", agent.GetProperty("bookingMode").GetString());
-        Assert.False(agent.GetProperty("aiAvailable").GetBoolean()); // no API key in tests
+        Assert.True(agent.GetProperty("aiAvailable").GetBoolean()); // the test host configures a (fake) key
         Assert.Equal(JsonValueKind.Null, agent.GetProperty("updatedAt").ValueKind);
     }
 
