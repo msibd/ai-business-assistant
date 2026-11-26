@@ -139,6 +139,7 @@ api.MapAuthEndpoints();
 api.MapOrganizationEndpoints();
 api.MapHealthcareEndpoints();
 api.MapMessagingEndpoints();
+api.MapAiEndpoints();
 app.MapMetaWebhooks();
 app.MapHub<InboxHub>(InboxHub.Path);
 

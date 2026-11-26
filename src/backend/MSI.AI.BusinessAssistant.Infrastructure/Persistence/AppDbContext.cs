@@ -42,6 +42,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<InboundWebhookEvent> InboundWebhookEvents => Set<InboundWebhookEvent>();
     public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<MSI.AI.BusinessAssistant.Domain.AiAgents.AiAgent> AiAgents => Set<MSI.AI.BusinessAssistant.Domain.AiAgents.AiAgent>();
+    public DbSet<MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun> AiRuns => Set<MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun>();
+    public DbSet<MSI.AI.BusinessAssistant.Domain.AiAgents.AiUsageMonthly> AiUsageMonthly => Set<MSI.AI.BusinessAssistant.Domain.AiAgents.AiUsageMonthly>();
 
     IQueryable<UserSummary> IAppDbContext.Users =>
         Users.AsNoTracking().Select(u => new UserSummary { Id = u.Id, Email = u.Email!, FullName = u.FullName });

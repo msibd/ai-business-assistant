@@ -1,6 +1,21 @@
 # Implementation Status
 
-## Current phase: 4 — Facebook Page + inbox (branch `feature/facebook-inbox`; 4.1 committed `5fadca3`, 4.2 not committed)
+## Current phase: 5 — AI reply engine (branch `feature/ai-engine`, plan `docs/PHASE-5-AI-ENGINE-PLAN.md`, approved 2026-11-26)
+Roadmap reorganised 2026-11-26 around packages P1 (chatbot), P2 (automation), P3 (owner assistant); see `ROADMAP.md`.
+
+### Slice 5.1 result (AI foundation, backend) — not committed
+- Packages pinned: `Anthropic` 13.14.0, `Microsoft.Extensions.AI` / `.Abstractions` 10.11.1 (no 11.x).
+- Domain `AiAgents`: `AiAgent` (settings, business hours, validation, safe default = off), `AiRun` (tokens, cost,
+  outcome; no message text), `AiUsageMonthly`, `AiModelPrice.Estimate`.
+- Infrastructure: `AiOptions` (section `AI`; key only via user-secrets/env), `AiConfiguration`,
+  `AnthropicChatClientFactory` (`AsIChatClient` per tier), `AiUsageCounter` (atomic upsert with limit).
+- API: `GET/PUT /api/v1/orgs/{orgId}/ai/agent`, `GET /ai/usage` (Admin). Audit `ai_agent.enabled|disabled|updated`
+  without free text. Migration `AiAgentsAndUsage` applied to dev DB.
+- Test infra fix: each test factory clears its Npgsql pool on dispose (suite hit PostgreSQL `max_connections`).
+- Tests: backend 150/150 (new: 8 unit, 6 integration incl. concurrent limit). No model call yet (no API key needed).
+- Also: `docs/CUSTOMER-INTERVIEW-SCRIPT.md` for the owner's 5 clinic interviews.
+
+## Phase 4 — Facebook Page + inbox · complete (branch `feature/facebook-inbox`; 4.1 `5fadca3`, 4.2 `95cdd69`, not merged)
 
 ### Slice 4.2 result (frontend inbox + Page connection)
 - `/o/{slug}/inbox`: conversation list (open / unread / closed / only mine, load more), thread with reply box

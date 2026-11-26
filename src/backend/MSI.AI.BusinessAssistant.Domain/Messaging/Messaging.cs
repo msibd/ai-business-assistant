@@ -305,6 +305,9 @@ public sealed class Message : Entity, ITenantOwned
     public DeliveryStatus DeliveryStatus { get; private set; }
     public string? IdempotencyKey { get; private set; }
     public string? ErrorCode { get; private set; }
+
+    /// <summary>The AI run that produced this message (AI replies only); used for cost and quality review.</summary>
+    public Guid? AiRunId { get; private set; }
     public DateTimeOffset SentAt { get; private set; }
 
     public static Message Inbound(Conversation conversation, string externalId, string? text,

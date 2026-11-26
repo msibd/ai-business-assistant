@@ -1,26 +1,59 @@
 # Development Roadmap
 
+Version 2 · 2026-11-26 · reorganised around the three product packages (owner decision, 2026-11-26)
+
 Each phase ends with: build green, tests green, docs updated, demo to the owner, approval to continue.
 Durations are rough estimates for one developer working with Claude; they are not commitments.
 
-| Phase | Scope | Exit criteria |
+## Strategy in one paragraph
+We build **one reusable platform** (MSI AI Business Automation Platform) and sell it as **three packages**, always
+packaged for a named industry ("AI Appointment & Follow-up Assistant for Dental Clinics", not "a chatbot").
+Industry packs add data, tools and templates; they never fork the core. A client request that two clients make
+becomes a platform feature; a one-client request is paid extra or declined. Every package shows a measurable
+outcome on the dashboard (response time, leads captured, no-shows reduced, owner time saved).
+Desk research behind the niche choice: `docs/NICHE-OPPORTUNITIES.md`.
+
+| Package | What the client buys | Platform parts it needs |
 |---|---|---|
-| **0. Planning** (now) | PRD, architecture, DB, API, security, roadmap; decisions D1–D18 | Owner approves docs and key decisions |
-| **1. Foundation** (~1–2 wk) | Install .NET 10 SDK; solution skeleton (Domain/Application/Infrastructure/Api), Next.js 16 app, Docker Compose (PostgreSQL+pgvector, Mailpit), CI pipeline, EF Core + first migration, ProblemDetails, logging, health checks, architecture tests. **Start Meta Business Verification + create Meta app.** | `docker compose up` runs everything; CI green; empty app deploys to staging |
-| **2. Identity & tenancy** (~2 wk) | M1 auth, M2 organizations, M3 members/roles/invitations, tenant context + query filters, audit log base, frontend auth pages + org shell, i18n bn/en | Cross-tenant and role matrix tests pass; sign-up → org → invite works end to end |
-| **3. Channels & inbox** (~2–3 wk) | M5 Facebook Page connect, M6 webhooks + job queue + idempotency, M7 realtime inbox, M8 customers, manual replies, 24-hour window handling | Real message from a test Page appears in inbox and agent reply arrives in Messenger; duplicate webhooks produce one message |
-| **4. AI core** (~3 wk) | M9 config, M10 knowledge (FAQ, docs, embeddings, hybrid retrieval), M16 Healthcare pack (locations, doctors, schedules, sessions, atomic serial booking, queue UI), M11 reply engine with tools + output checks + medical-safety rules, M12 takeover/handoff, AI evaluation set (Bangla/Banglish dental queries) and runner | Eval passes thresholds; zero invented fees/availability; concurrent booking test never overbooks; medical questions always refused + handed off |
-| **5. Business layer & admin** (~2 wk) | M4 plans/limits/trial, M13 usage + cost, M14 analytics, M15 super admin panel | Limits enforced; super admin can manage tenants; costs visible per tenant |
-| **6. Hardening & pilot** (~2 wk) | Security review, load test of webhook path, backups + restore test, monitoring/alerts, privacy policy + terms, Meta App Review submission, 3–5 pilot businesses | App Review approved; pilot running; issues triaged |
-| **7. E-commerce pack** (~2–3 wk) | products, variants, stock, delivery zones, order drafts with owner confirmation | pilot shops live |
-| **8. Hotel pack + bKash** (~4–6 wk incl. merchant approval) | room types, date-range inventory with no double-booking, bKash advance payment confirmation | pilot hotels live |
-| **9. Salon pack + more** | salon booking (reuses session engine), SMS reminders, dental treatment courses, WhatsApp Cloud API, Instagram, advanced analytics, custom roles | prioritized by customer feedback |
+| **P1 AI Customer Support Chatbot** | Answers FAQ/service/product questions, collects leads, books, hands off to a human | AI engine, knowledge base, channels (Messenger ✅, WhatsApp, website widget), inbox + handoff ✅, leads |
+| **P2 AI Business Automation** | Follow-ups, reminders, notifications, CRM entry, payment reminders | Job queue ✅, automation templates, notification channels (SMS/WhatsApp), leads/CRM |
+| **P3 AI Business Assistant** | Owner asks questions about the business, daily summary, insights | Read-only business tools over our own data, scheduled summaries, dashboard |
 
-Pilot customers for Phase 6 are dental clinics / doctor chambers. Before Phase 4, interview 5–10 clinics.
+## Done
+| Phase | Scope | Status |
+|---|---|---|
+| 0. Planning | PRD, architecture, DB, API, security, roadmap | ✅ |
+| 1. Foundation | Solution skeleton, Next.js app, Docker, CI, EF Core, health checks, architecture tests | ✅ |
+| 2. Identity & tenancy | Auth, 2FA, organizations, members/roles/invitations, tenant isolation, audit, bn/en UI | ✅ |
+| 3. Healthcare dashboard | Doctors, chambers, schedules, sessions, atomic serial booking, queue UI | ✅ |
+| 4. Facebook Page + inbox | Page connect, signed webhooks, job queue, inbox API + UI, realtime (SignalR), handoff basics | ✅ (real Meta app test pending owner's Meta app) |
 
-**Reorder (owner decision, 2026-11-25):** after Phase 2 the healthcare dashboard (sessions, serial booking,
-queue — the M16 parts that need no Facebook) is built first, while Meta Business Verification runs in parallel.
-Then Facebook Page + webhooks + inbox (old Phase 3), then the AI reply engine using the healthcare tools.
+## Next (in order)
+| Phase | Package | Scope | Exit criteria |
+|---|---|---|---|
+| **5. AI reply engine** (~3 wk) | P1 | AI provider abstraction (`IChatClient`), agent settings per business, reply pipeline (debounce → guard → tools → output checks → send/handoff), healthcare tools (doctors, sessions, book/cancel serial), lead capture, medical-safety rules, AI on/off + takeover, usage & cost recording + monthly limit, evaluation set + runner. Plan: `docs/PHASE-5-AI-ENGINE-PLAN.md` | Eval thresholds met; zero invented fees/serials; medical questions always refused + handed off; cost per reply measured |
+| **6. Knowledge base (RAG)** (~2 wk) | P1 | FAQ entries, text and PDF upload (text PDFs; OCR later), chunking, embeddings in pgvector + trigram hybrid search, citations shown to staff, delete = chunks removed | Answers cite the source; one tenant's chunks never retrieved for another; eval on PDF questions passes |
+| **7. Channels: WhatsApp + website widget** (~2–3 wk) | P1 | WhatsApp Cloud API (webhook, send, templates for outside 24 h), embeddable website chat widget, same inbox and AI | Real WhatsApp test number works end to end; widget on a test site |
+| **8. Automation templates** (~2–3 wk) | P2 | Trigger → condition → action engine on the job queue; fixed templates: appointment reminder, no-show follow-up, lead follow-up, payment reminder; SMS provider; opt-out handling; per-template on/off | Reminders sent on time with audit; opt-out respected; no duplicate sends |
+| **9. Owner assistant + dashboard** (~2 wk) | P3 | Outcome dashboard (response time, AI-resolved %, leads, bookings, no-shows), daily summary (WhatsApp/email), owner Q&A through read-only tools (no AI-written SQL) | Numbers match the database; owner can only see their own business |
+| **10. Plans, billing & super admin** (~2 wk) | all | Plans/limits/trial per package, usage vs limit, super admin (tenants, cost per tenant, failures) | Limits enforced; cost per tenant visible |
+| **11. Hardening & pilot** (~2 wk) | all | Security review, load test of webhook path, backups + restore test, monitoring, privacy policy/terms, Meta App Review, 3–5 paying pilots | App Review approved; pilots running |
+| **12. Second industry pack** | all | Chosen after interviews: diagnostic centre (recommended) or F-commerce order assistant | Pilot customers live |
 
-Critical path: **Meta Business Verification and App Review**. Start in Phase 1; development continues
-with our own test Pages in development mode while waiting.
+## Runs in parallel with development (owner)
+- **Customer discovery:** 5 dental/chamber owners + 5 owners of the second candidate niche. Find the one most costly,
+  repetitive problem each; show a small demo; ask for a paid pilot commitment. Script: to be prepared in Phase 5.
+- **Meta:** developer app, Business Verification, App Review (critical path for real customers).
+- **AI provider account + API key** (Phase 5), **WhatsApp Business number** (Phase 7), **SMS provider** (Phase 8).
+
+## What we deliberately do not build
+- A visual "build any workflow" builder (Zapier-style) — fixed templates first.
+- AI that writes SQL against a database — the owner assistant uses fixed read-only tools.
+- Custom code per client — configuration only.
+- Integrations with a client's own ERP/database — only after paying demand from several clients.
+- Pharmacy and restaurant packs (see `NICHE-OPPORTUNITIES.md`).
+
+## History
+- 2026-11-25: healthcare dashboard built before Facebook/inbox (owner decision).
+- 2026-11-26: roadmap reorganised around packages P1–P3; old "AI core" phase split into AI engine (5) and
+  knowledge base (6); e-commerce/hotel/salon packs replaced by "second industry pack after interviews".

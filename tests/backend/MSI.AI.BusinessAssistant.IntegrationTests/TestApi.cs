@@ -61,6 +61,18 @@ public sealed class TestApiFactory(string connectionString, int authPermitPerMin
         });
     }
 
+    /// <summary>
+    /// Each test uses its own database, so its connection pool is useless afterwards. Npgsql keeps idle pooled
+    /// connections open for a while; with many tests that exhausted PostgreSQL's max_connections (53300).
+    /// Clearing this test's pool on dispose closes them right away.
+    /// </summary>
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await using var connection = new Npgsql.NpgsqlConnection(connectionString);
+        Npgsql.NpgsqlConnection.ClearPool(connection);
+    }
+
     public static async Task<TestApiFactory> CreateMigratedAsync(PostgresFixture postgres, CancellationToken ct,
         int authPermitPerMinute = 1000)
     {

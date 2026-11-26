@@ -45,9 +45,23 @@ Why: low direct competition found for dental-specific Messenger booking in Bangl
 to pay than F-commerce, and dental + doctor chamber share one data model (doctor, session, serial, fee),
 so one pack serves both. Validate with 5–10 clinic interviews before Phase 4.
 
-**Pack order after the MVP:** 2) E-commerce pack, 3) Hotel pack + bKash advance payment, 4) Salon
-(reuses the booking engine). Each pack plugs into the same core (ARCHITECTURE §8); the core is not
+**Pack order after the MVP (updated 2026-11-26):** the second pack is chosen after customer interviews —
+diagnostic centre recommended, F-commerce order assistant as the alternative (`NICHE-OPPORTUNITIES.md`).
+Hotel and salon follow by demand. Each pack plugs into the same core (ARCHITECTURE §8); the core is not
 rewritten when a pack is added.
+
+### 4.1 Product packages (decided 2026-11-26)
+One platform, sold as three packages, always named for an industry (e.g. "AI Appointment & Follow-up
+Assistant for Dental Clinics"). Details and phase mapping: `ROADMAP.md`.
+
+| Package | Outcome the client pays for | Main modules |
+|---|---|---|
+| P1 AI Customer Support Chatbot | Faster replies, fewer missed leads/bookings, night-time coverage | M9–M12, M16, leads (new), WhatsApp + website widget (new) |
+| P2 AI Business Automation | Fewer no-shows, no forgotten follow-ups or payment reminders | Automation templates + notifications (new, Phase 8) |
+| P3 AI Business Assistant | Owner knows the numbers without asking staff | Outcome dashboard, daily summary, owner Q&A via read-only tools (new, Phase 9) |
+
+Rules: configuration, not custom code per client; a feature two clients ask for joins the platform;
+every package reports its outcome metric on the dashboard.
 
 ## 5. Goals and non-goals
 

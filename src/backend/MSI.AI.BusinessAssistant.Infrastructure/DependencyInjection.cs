@@ -59,6 +59,13 @@ public static class DependencyInjection
         services.AddSingleton<JobRunner>();
         services.AddHostedService<JobWorker>();
 
+        // AI provider (Phase 5). The key is optional: without it the AI stays off and everything else works.
+        services.AddOptions<MSI.AI.BusinessAssistant.Infrastructure.Ai.AiOptions>()
+            .Bind(configuration.GetSection(MSI.AI.BusinessAssistant.Infrastructure.Ai.AiOptions.SectionName));
+        services.AddSingleton<IAiConfiguration, MSI.AI.BusinessAssistant.Infrastructure.Ai.AiConfiguration>();
+        services.AddSingleton<IAiChatClientFactory, MSI.AI.BusinessAssistant.Infrastructure.Ai.AnthropicChatClientFactory>();
+        services.AddScoped<IAiUsageCounter, MSI.AI.BusinessAssistant.Infrastructure.Ai.AiUsageCounter>();
+
         services.AddIdentityCore<ApplicationUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;

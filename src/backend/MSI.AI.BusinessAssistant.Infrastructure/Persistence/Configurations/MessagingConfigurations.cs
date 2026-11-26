@@ -114,6 +114,8 @@ internal sealed class MessageConfig : IEntityTypeConfiguration<Message>
         e.Property(x => x.ExternalId).HasMaxLength(200);
         e.Property(x => x.IdempotencyKey).HasMaxLength(100);
         e.Property(x => x.ErrorCode).HasMaxLength(50);
+        // Single-column FK on purpose: SET NULL on a composite tenant key would also null organization_id.
+        e.HasOne<MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun>().WithMany().HasForeignKey(x => x.AiRunId).OnDelete(DeleteBehavior.SetNull);
         e.Ignore(x => x.Preview);
         e.OwnsMany(x => x.Attachments, a => a.ToJson());
         e.HasOne<Conversation>().WithMany().HasForeignKey(x => new { x.OrganizationId, x.ConversationId })

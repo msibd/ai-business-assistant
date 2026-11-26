@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MSI.AI.BusinessAssistant.Application.Common;
+using MSI.AI.BusinessAssistant.Domain.AiAgents;
 using MSI.AI.BusinessAssistant.Domain.Auditing;
 using MSI.AI.BusinessAssistant.Domain.Healthcare;
 using MSI.AI.BusinessAssistant.Domain.Messaging;
@@ -31,6 +32,10 @@ public interface IAppDbContext
     DbSet<Message> Messages { get; }
     DbSet<InboundWebhookEvent> InboundWebhookEvents { get; }
     DbSet<Job> Jobs { get; }
+
+    DbSet<AiAgent> AiAgents { get; }
+    DbSet<AiRun> AiRuns { get; }
+    DbSet<AiUsageMonthly> AiUsageMonthly { get; }
 
     /// <summary>Read-only projection of user accounts (the Identity user lives in Infrastructure).</summary>
     IQueryable<UserSummary> Users { get; }

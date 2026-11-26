@@ -310,6 +310,8 @@ jumps to 11 are not without approval.
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | |
 | Microsoft.AspNetCore.Mvc.Testing | 10.0.15 | integration tests |
 | Microsoft.Extensions.AI (+ provider package) | 10.11.1 | 11.0.1 also targets net10.0 with 10.x deps, but we stay on 10.x for a single version line |
+| Microsoft.Extensions.AI.Abstractions | 10.11.1 | Application layer (IChatClient only) — added 2026-11-26 |
+| Anthropic (official SDK, provides `AsIChatClient`) | 13.14.0 | Checked 2026-11-26: targets net8.0/net9.0/netstandard2.0, deps Microsoft.Extensions.AI.Abstractions ≥10.5.1, System.Text.Json 10.0.x — no 11.x |
 | Microsoft.Extensions.Http.Resilience | 10.11.1 | same reasoning |
 | Pgvector.EntityFrameworkCore | 0.3.0 | **Risk**: targets net8.0, declares Npgsql.EFCore ≥ 9.0.1. Should work with EF 10 but must be proven by an integration test in Phase 1 (vector column, HNSW index, cosine query). Fallback: raw parameterized SQL for vector queries |
 | FluentValidation (+ DependencyInjectionExtensions) | 12.2.0 | targets net8.0, no dependencies — compatible |

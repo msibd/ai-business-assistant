@@ -25,6 +25,265 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiAgent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BookingMode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("booking_mode");
+
+                    b.Property<string>("ClinicInfo")
+                        .HasColumnType("text")
+                        .HasColumnName("clinic_info");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CustomInstructions")
+                        .HasColumnType("text")
+                        .HasColumnName("custom_instructions");
+
+                    b.Property<string>("GreetingMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("greeting_message");
+
+                    b.PrimitiveCollection<List<string>>("HandoffKeywords")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("handoff_keywords");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_enabled");
+
+                    b.Property<string>("LanguageMode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("language_mode");
+
+                    b.Property<string>("ModelTier")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("model_tier");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("OutsideHoursBehavior")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("outside_hours_behavior");
+
+                    b.Property<string>("Tone")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_agents");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_ai_agents_organization_id_id");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ai_agents_organization");
+
+                    b.ToTable("ai_agents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_agents_booking_mode", "booking_mode IN ('instant', 'request')");
+
+                            t.HasCheckConstraint("ck_ai_agents_clinic_info_len", "char_length(clinic_info) <= 4000");
+
+                            t.HasCheckConstraint("ck_ai_agents_greeting_len", "char_length(greeting_message) <= 500");
+
+                            t.HasCheckConstraint("ck_ai_agents_instructions_len", "char_length(custom_instructions) <= 2000");
+
+                            t.HasCheckConstraint("ck_ai_agents_language_mode", "language_mode IN ('auto', 'bn', 'en')");
+
+                            t.HasCheckConstraint("ck_ai_agents_model_tier", "model_tier IN ('standard', 'advanced')");
+
+                            t.HasCheckConstraint("ck_ai_agents_outside_hours", "outside_hours_behavior IN ('reply_normally', 'reply_and_inform_closed', 'handoff_only')");
+
+                            t.HasCheckConstraint("ck_ai_agents_tone", "tone IN ('friendly', 'formal')");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CachedInputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("cached_input_tokens");
+
+                    b.Property<Guid?>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("error_code");
+
+                    b.Property<decimal>("EstimatedCostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("estimated_cost_usd");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<bool>("IsTest")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_test");
+
+                    b.Property<int>("LatencyMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("latency_ms");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("model");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("outcome");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("integer")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("provider");
+
+                    b.Property<int>("ToolCallCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("tool_call_count");
+
+                    b.Property<Guid?>("TriggerMessageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("trigger_message_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_runs");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_ai_runs_organization_id_id");
+
+                    b.HasIndex("OrganizationId", "ConversationId")
+                        .HasDatabaseName("ix_ai_runs_organization_id_conversation_id");
+
+                    b.HasIndex("OrganizationId", "CreatedAt")
+                        .HasDatabaseName("ix_ai_runs_org_created");
+
+                    b.ToTable("ai_runs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_runs_numbers", "input_tokens >= 0 AND cached_input_tokens >= 0 AND output_tokens >= 0 AND estimated_cost_usd >= 0 AND latency_ms >= 0 AND tool_call_count >= 0");
+
+                            t.HasCheckConstraint("ck_ai_runs_outcome", "outcome IN ('replied', 'handed_off', 'blocked_by_check', 'failed', 'skipped')");
+                        });
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiUsageMonthly", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(14, 6)
+                        .HasColumnType("numeric(14,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<int>("Replies")
+                        .HasColumnType("integer")
+                        .HasColumnName("replies");
+
+                    b.Property<int>("TestMessages")
+                        .HasColumnType("integer")
+                        .HasColumnName("test_messages");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_usage_monthly");
+
+                    b.HasAlternateKey("OrganizationId", "Id")
+                        .HasName("ak_ai_usage_monthly_organization_id_id");
+
+                    b.HasIndex("OrganizationId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ux_ai_usage_monthly_org_month");
+
+                    b.ToTable("ai_usage_monthly", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_ai_usage_monthly_numbers", "replies >= 0 AND test_messages >= 0 AND cost_usd >= 0 AND extract(day from month) = 1");
+                        });
+                });
+
             modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Auditing.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1008,6 +1267,10 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<Guid?>("AiRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ai_run_id");
+
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid")
                         .HasColumnName("conversation_id");
@@ -1070,6 +1333,9 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
 
                     b.HasAlternateKey("OrganizationId", "Id")
                         .HasName("ak_messages_organization_id_id");
+
+                    b.HasIndex("AiRunId")
+                        .HasDatabaseName("ix_messages_ai_run_id");
 
                     b.HasIndex("SenderMemberId")
                         .HasDatabaseName("ix_messages_sender_member_id");
@@ -1701,6 +1967,71 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
                     b.ToTable("user_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiAgent", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_agents_organizations_organization_id");
+
+                    b.OwnsMany("MSI.AI.BusinessAssistant.Domain.AiAgents.BusinessHoursWindow", "BusinessHours", b1 =>
+                        {
+                            b1.Property<Guid>("AiAgentId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<TimeOnly>("End");
+
+                            b1.Property<TimeOnly>("Start");
+
+                            b1.Property<int>("Weekday");
+
+                            b1.HasKey("AiAgentId", "__synthesizedOrdinal");
+
+                            b1.ToTable("ai_agents");
+
+                            b1
+                                .ToJson("business_hours")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("AiAgentId")
+                                .HasConstraintName("fk_ai_agents_ai_agents_ai_agent_id");
+                        });
+
+                    b.Navigation("BusinessHours");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_runs_organizations_organization_id");
+
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Messaging.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "ConversationId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_ai_runs_conversations_organization_id_conversation_id");
+                });
+
+            modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.AiAgents.AiUsageMonthly", b =>
+                {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_usage_monthly_organizations_organization_id");
+                });
+
             modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Healthcare.Appointment", b =>
                 {
                     b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
@@ -1940,6 +2271,12 @@ namespace MSI.AI.BusinessAssistant.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MSI.AI.BusinessAssistant.Domain.Messaging.Message", b =>
                 {
+                    b.HasOne("MSI.AI.BusinessAssistant.Domain.AiAgents.AiRun", null)
+                        .WithMany()
+                        .HasForeignKey("AiRunId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_messages_ai_runs_ai_run_id");
+
                     b.HasOne("MSI.AI.BusinessAssistant.Domain.Organizations.Organization", null)
                         .WithMany()
                         .HasForeignKey("OrganizationId")

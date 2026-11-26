@@ -5,8 +5,10 @@ in Bangla, Banglish and English, using only business-approved data, and hands of
 
 **First industry (decided):** dental clinics (appointment/serial booking, admin only, no medical advice).
 
-**Status:** Phases 0–3 on `main`. Phase 3 = healthcare dashboard (backend + queue, booking, clinic setup screens),
-merged 2026-11-25. Next: Facebook Page + webhooks + inbox (needs the owner's Meta account), then the AI reply engine.
+**Status:** Phases 0–3 on `main`. Phase 4 (Facebook Page + inbox) done on `feature/facebook-inbox`, not merged.
+Next: Phase 5 AI reply engine — plan in `docs/PHASE-5-AI-ENGINE-PLAN.md`, waiting for owner approval.
+**Strategy (2026-11-26):** one reusable platform sold as three industry-named packages — P1 AI chatbot,
+P2 automation, P3 owner assistant (`docs/ROADMAP.md`). Configuration, not custom code per client.
 Work on a feature branch per phase; commit/merge only when the owner asks.
 See `docs/IMPLEMENTATION-STATUS.md`.
 

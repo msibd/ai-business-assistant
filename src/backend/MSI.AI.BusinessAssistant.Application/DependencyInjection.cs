@@ -60,6 +60,8 @@ public static class DependencyInjection
         // Channels and inbox
         services.AddScoped<ChannelHandlers>();
         services.AddScoped<InboxHandlers>();
+        services.AddScoped<Features.AiAgents.AiAgentHandlers>();
+        services.AddScoped<Features.AiAgents.AiUsageService>();
         services.AddScoped<MessengerWebhookIngest>();
         services.AddScoped<IJobHandler, MessengerEventProcessor>();
 
